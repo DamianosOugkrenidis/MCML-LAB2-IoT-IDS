@@ -1,0 +1,5 @@
+﻿*.md
+data/
+__pycache__/
+*.pyc
+saved_qat_model/
