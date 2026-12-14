@@ -79,7 +79,7 @@ def banner(title: str) -> None:
     log("=" * 78)
 
 def count_params(model: tf.keras.Model) -> int:
-    return int(sum(int(np.prod(w.shape)) for w in model.weights if "quant" not in w.name.lower()))
+    return int(sum(w.numpy().size for w in model.weights if "quant" not in w.name.lower()))
 
 def model_memory_kb(n_params: int) -> float:
     return n_params / 1024.0
@@ -132,8 +132,8 @@ def load_data(path: str) -> pd.DataFrame:
     if "label" not in df.columns:
         sys.exit("[ERROR] Column 'label' not found.")
 
-    n_na = int(df.isna().sum().sum())
-    if n_na:
+    if df.isna().any().any():
+        n_na = int(df.isna().sum().sum())
         log(f"Dropping {n_na} NaN cells' rows.")
         df = df.dropna()
     log(f"Clean shape: {df.shape} | features={df.shape[1]-1}")
@@ -191,16 +191,16 @@ class Preprocessor:
 
 def preprocess(df: pd.DataFrame, val_size=0.1, test_size=0.1, scaler: str = "minmax") -> dict:
     banner("PREPROCESSING")
-    X = df.drop(columns=["label"]).astype(np.float32).values
-    y = df["label"].to_numpy().astype(str)
+    label = df["label"].to_numpy().astype(str)
+    X = df.drop(columns=["label"]).to_numpy(dtype=np.float32)
 
-    class_names = sorted(pd.unique(y).tolist())
-    log(f"Classes ({len(class_names)}): {class_names}")
+    class_names = sorted(pd.unique(label).tolist())
+    n_classes = len(class_names)
+    log(f"Classes ({n_classes}): {class_names}")
 
-    enc = OneHotEncoder(sparse_output=False, categories=[class_names])
-    y_onehot = enc.fit_transform(y.reshape(-1, 1)).astype(np.float32)
     le = LabelEncoder().fit(class_names)
-    y_int = le.transform(y).astype(np.int64)
+    y_int = le.transform(label).astype(np.int64)
+    y_onehot = np.eye(n_classes, dtype=np.float32)[y_int]
 
     X_tr, X_tmp, y_tr, y_tmp, yi_tr, yi_tmp = train_test_split(
         X, y_onehot, y_int, test_size=val_size + test_size,
@@ -209,18 +209,19 @@ def preprocess(df: pd.DataFrame, val_size=0.1, test_size=0.1, scaler: str = "min
     X_val, X_te, y_val, y_te, yi_val, yi_te = train_test_split(
         X_tmp, y_tmp, yi_tmp, test_size=rel_test, random_state=SEED, stratify=yi_tmp)
 
-    pp = Preprocessor(scaler)
-    X_tr = pp.fit_transform(X_tr)
+    pp = Preprocessor(scaler).fit(X_tr)
+    X_tr = pp.transform(X_tr)
     X_val = pp.transform(X_val)
     X_te = pp.transform(X_te)
 
     log(f"Train {X_tr.shape} | Val {X_val.shape} | Test {X_te.shape}")
 
-    counts = np.bincount(yi_tr, minlength=len(class_names)).astype(np.float64)
-    cw = counts.sum() / (len(class_names) * counts)
-    class_weight = {i: float(w) for i, w in enumerate(cw)}
-    log("Class weights: " + ", ".join(f"{class_names[i]}={cw[i]:.3f}"
-                                       for i in range(len(class_names))))
+    counts = np.bincount(yi_tr, minlength=n_classes).astype(np.float64)
+    class_weight = {i: float(counts.sum() / (n_classes * c)) for i, c in enumerate(counts)
+                    if c > 0}
+    class_weight = {i: class_weight.get(i, 0.0) for i in range(n_classes)}
+    log("Class weights: " + ", ".join(f"{class_names[i]}={class_weight[i]:.3f}"
+                                      for i in range(n_classes)))
 
     return dict(
         X_tr=X_tr, X_val=X_val, X_te=X_te,
@@ -290,9 +291,12 @@ def balance_training_set(data: dict, method: str, max_per_class: int = 200_000) 
     rng = np.random.RandomState(SEED)
 
     if method == "random":
+        order = np.argsort(yi, kind="stable")
+        sorted_yi = yi[order]
+        bounds = np.searchsorted(sorted_yi, np.arange(n_classes + 1))
         idx_parts = []
         for c in range(n_classes):
-            ci = np.where(yi == c)[0]
+            ci = order[bounds[c]:bounds[c + 1]]
             if len(ci) == 0:
                 continue
             if len(ci) < target:
@@ -544,29 +548,35 @@ def train_qat(data: dict, cfg: RunConfig, base_model, arch: dict):
     plot_history(hist, "QAT MLP", "curve_qat.png")
     return qat, hist, nontrainable
 
-def export_ptq(base_model, data: dict, path: str) -> float:
-    banner("TFLITE POST-TRAINING QUANTIZATION (PTQ)")
+def make_rep_dataset(data: dict, total: int = 1500):
     X_tr = data["X_tr"]
+    n_classes = len(data["class_names"])
+    per = max(1, total // max(1, n_classes))
+    idx = []
+    for c in range(n_classes):
+        ci = np.where(data["yi_tr"] == c)[0]
+        if len(ci):
+            idx.extend(np.random.RandomState(SEED + c).choice(
+                ci, min(per, len(ci)), replace=False).tolist())
+    idx = np.array(idx)
+    np.random.RandomState(SEED).shuffle(idx)
 
-    def rep_dataset():
-        per = max(1, 1500 // max(1, len(data["class_names"])))
-        idx = []
-        for c in range(len(data["class_names"])):
-            ci = np.where(data["yi_tr"] == c)[0]
-            if len(ci):
-                idx.extend(np.random.RandomState(SEED + c).choice(
-                    ci, min(per, len(ci)), replace=False).tolist())
-        idx = np.array(idx)
-        np.random.RandomState(SEED).shuffle(idx)
+    def gen():
         for i in idx:
             yield [X_tr[i:i + 1].astype(np.float32)]
+    return gen
 
-    conv = tf.lite.TFLiteConverter.from_keras_model(base_model)
+def _int8_converter(conv):
     conv.optimizations = [tf.lite.Optimize.DEFAULT]
-    conv.representative_dataset = rep_dataset
     conv.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
     conv.inference_input_type = tf.int8
     conv.inference_output_type = tf.int8
+    return conv
+
+def export_ptq(base_model, data: dict, path: str) -> float:
+    banner("TFLITE POST-TRAINING QUANTIZATION (PTQ)")
+    conv = _int8_converter(tf.lite.TFLiteConverter.from_keras_model(base_model))
+    conv.representative_dataset = make_rep_dataset(data)
     tfl = conv.convert()
 
     with open(path, "wb") as f:
@@ -622,12 +632,12 @@ def evaluate(model, data: dict, name: str, tag: str, report_file: str | None = N
 
 def plot_roc_pr(probs: np.ndarray, yi_te: np.ndarray, class_names, tag: str, title: str):
     n = len(class_names)
-    y_oh = np.eye(n)[yi_te]
+    y_oh = np.eye(n, dtype=np.int8)[yi_te]
 
     fig, ax = plt.subplots(figsize=(8, 7))
     for i in range(n):
         fpr, tpr, _ = roc_curve(y_oh[:, i], probs[:, i])
-        ax.plot(fpr, tpr, lw=1.5, label=f"{class_names[i]} (AUC={auc(fpr,tpr):.3f})")
+        ax.plot(fpr, tpr, lw=1.5, label=f"{class_names[i]} (AUC={auc(fpr, tpr):.3f})")
     ax.plot([0, 1], [0, 1], "k--", lw=1)
     ax.set_xlabel("FPR"); ax.set_ylabel("TPR")
     ax.set_title(f"{title} - ROC (macro OvR)")
@@ -648,28 +658,10 @@ def plot_roc_pr(probs: np.ndarray, yi_te: np.ndarray, class_names, tag: str, tit
 def export_tflite(qat_model, data: dict, path: str) -> float:
     banner("TFLITE FULL-INT8 EXPORT")
     import tensorflow_model_optimization as tfmot
-    X_tr = data["X_tr"]
-
-    def rep_dataset():
-        per = max(1, 1500 // max(1, len(data["class_names"])))
-        idx = []
-        for c in range(len(data["class_names"])):
-            ci = np.where(data["yi_tr"] == c)[0]
-            if len(ci):
-                idx.extend(np.random.RandomState(SEED + c).choice(
-                    ci, min(per, len(ci)), replace=False).tolist())
-        idx = np.array(idx)
-        np.random.RandomState(SEED).shuffle(idx)
-        for i in idx:
-            yield [X_tr[i:i + 1].astype(np.float32)]
 
     def make_converter():
-        conv = tf.lite.TFLiteConverter.from_keras_model(qat_model)
-        conv.optimizations = [tf.lite.Optimize.DEFAULT]
-        conv.representative_dataset = rep_dataset
-        conv.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
-        conv.inference_input_type = tf.int8
-        conv.inference_output_type = tf.int8
+        conv = _int8_converter(tf.lite.TFLiteConverter.from_keras_model(qat_model))
+        conv.representative_dataset = make_rep_dataset(data)
         try:
             conv._experimental_disable_per_channel = False
         except Exception:
@@ -683,12 +675,8 @@ def export_tflite(qat_model, data: dict, path: str) -> float:
             shutil.rmtree(saved_dir, ignore_errors=True)
         with tfmot.quantization.keras.quantize_scope():
             tf.saved_model.save(qat_model, saved_dir)
-        conv = tf.lite.TFLiteConverter.from_saved_model(saved_dir)
-        conv.optimizations = [tf.lite.Optimize.DEFAULT]
-        conv.representative_dataset = rep_dataset
-        conv.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
-        conv.inference_input_type = tf.int8
-        conv.inference_output_type = tf.int8
+        conv = _int8_converter(tf.lite.TFLiteConverter.from_saved_model(saved_dir))
+        conv.representative_dataset = make_rep_dataset(data)
         return conv
 
     tfl = None
@@ -715,7 +703,7 @@ def export_tflite(qat_model, data: dict, path: str) -> float:
         log(f"OK: fits Flash ({FLASH_BUDGET_KB} KB).")
     return kb
 
-def verify_tflite(path: str, data: dict) -> dict:
+def verify_tflite(path: str, data: dict, batch: int = 512) -> dict:
     banner("TFLITE INT8 VERIFICATION")
     interp = tf.lite.Interpreter(model_path=path)
     interp.allocate_tensors()
@@ -725,15 +713,26 @@ def verify_tflite(path: str, data: dict) -> dict:
     log(f"Output: {out['dtype']} {out['shape']} q={out['quantization']}")
 
     in_scale, in_zp = inp["quantization"]
+    o_scale, o_zp = out["quantization"]
     X_te = data["X_te"]
-    preds = np.empty((len(X_te), out["shape"][-1]), dtype=np.float32)
-    for i in range(len(X_te)):
-        xq = np.round(X_te[i:i + 1] / in_scale + in_zp).astype(np.int8)
-        interp.set_tensor(inp["index"], xq)
+    n_classes = out["shape"][-1]
+
+    interp.resize_tensor_input(inp["index"], [batch, X_te.shape[1]], strict=False)
+    interp.resize_tensor_input(out["index"], [batch, n_classes], strict=False)
+    interp.allocate_tensors()
+
+    qX = np.clip(np.round(X_te / in_scale + in_zp), -128, 127).astype(np.int8)
+    preds = np.empty((len(qX), n_classes), dtype=np.float32)
+    for start in range(0, len(qX), batch):
+        chunk = qX[start:start + batch]
+        real = len(chunk)
+        if real < batch:
+            chunk = np.pad(chunk, ((0, batch - real), (0, 0)), mode="edge")
+        interp.set_tensor(inp["index"], chunk)
         interp.invoke()
-        raw = interp.get_tensor(out["index"])[0]
-        o_scale, o_zp = out["quantization"]
-        preds[i] = (raw.astype(np.float32) - o_zp) * o_scale
+        raw = interp.get_tensor(out["index"]).astype(np.float32)
+        preds[start:start + real] = (raw[:real] - o_zp) * o_scale
+    preds = preds[:len(qX)]
 
     pred = np.argmax(preds, axis=1)
     acc = accuracy_score(data["yi_te"], pred)
