@@ -1,0 +1,53 @@
+{
+  "config": {
+    "data": "data\\CICIoT2023-1M.csv",
+    "team": "42",
+    "epochs_float": 60,
+    "epochs_qat": 60,
+    "batch": 512,
+    "val_size": 0.1,
+    "test_size": 0.1,
+    "do_search": false,
+    "search_trials": 8,
+    "search_epochs": 12,
+    "fast": false,
+    "use_class_weight": true,
+    "baseline_sample": 200000,
+    "scaler": "minmax"
+  },
+  "models": {
+    "Float MLP": {
+      "acc": 0.7369335750079966,
+      "f1_macro": 0.6484346328811987,
+      "params": 7112,
+      "kb": 6.95
+    },
+    "QAT MLP": {
+      "acc": 0.7340654654014287,
+      "f1_macro": 0.6439665591055374,
+      "params": 7112,
+      "non_trainable": 19
+    },
+    "TFLite int8": {
+      "acc": 0.7340867896364218,
+      "f1_macro": 0.6440619862428888,
+      "params": 7112,
+      "kb": 10.04
+    }
+  },
+  "arch": {
+    "hidden": [
+      96,
+      32
+    ],
+    "dropout": 0.15,
+    "lr": 0.001
+  },
+  "targets": {
+    "acc_ok": false,
+    "params_ok": true,
+    "memory_ok": true,
+    "flash_ok": true
+  },
+  "elapsed_sec": 225.1
+}

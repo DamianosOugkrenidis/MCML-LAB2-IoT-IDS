@@ -1,0 +1,9 @@
+class,count,percent
+Recon,150000,15.993
+Benign,150000,15.993
+Mirai,150000,15.993
+DoS,150000,15.993
+Spoofing,150000,15.993
+DDoS,150000,15.993
+Web,24829,2.647
+BruteForce,13064,1.393
