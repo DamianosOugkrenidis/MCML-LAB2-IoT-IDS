@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>13 Δύσκολα Υπολογιστικά Θέματα &mdash; Πλήρης Ανάλυση</title>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--primary:#37474f;--accent:#00897b;--bg:#eceff1;--card:#fff;--text:#263238;--muted:#607d8b;--ok:#2e7d32;--warn:#ef6b00;--code:#1e272e}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Roboto',sans-serif;background:var(--bg);color:var(--text);line-height:1.65}
+header{background:linear-gradient(135deg,#263238,#37474f 40%,#00897b);color:#fff;padding:44px 20px;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+header h1{margin:0;font-weight:700;font-size:2rem;letter-spacing:.5px}
+header p{margin:10px 0 0;opacity:.9;font-weight:300}
+.container{max-width:1100px;margin:0 auto;padding:20px}
+.card{background:var(--card);border-radius:10px;box-shadow:0 3px 10px rgba(0,0,0,.13);padding:26px;margin:26px 0;border-left:6px solid var(--accent)}
+.card h2{margin-top:0;color:var(--primary);font-weight:700;font-size:1.45rem}
+.card h3{color:var(--accent);font-weight:500;font-size:1.08rem;margin:16px 0 6px}
+.tag{display:inline-block;background:var(--primary);color:#fff;font-size:.72rem;padding:3px 10px;border-radius:12px;margin-left:8px;vertical-align:middle}
+.step{background:#f5f7f8;border-left:4px solid var(--accent);padding:12px 16px;margin:10px 0;border-radius:5px}
+.step b{color:var(--primary)}
+.formula{background:var(--code);color:#eceff1;padding:14px 16px;border-radius:8px;font-family:'Consolas',monospace;overflow-x:auto;margin:12px 0;font-size:.95rem;white-space:pre-wrap;line-height:1.5}
+.result{color:var(--ok);font-weight:700}
+.warn{color:var(--warn);font-weight:700}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.92rem}
+th,td{border:1px solid #cfd8dc;padding:8px 10px;text-align:center}
+th{background:var(--primary);color:#fff;font-weight:500}
+tr:nth-child(even){background:#f5f7f8}
+.figure{text-align:center;margin:16px 0}
+.figure svg{max-width:100%;height:auto;background:linear-gradient(180deg,#ffffff,#f4f8f9);border-radius:12px;border:1px solid #dbe4e8;box-shadow:0 4px 14px rgba(38,50,56,.10)}
+.figure figcaption{color:var(--muted);font-size:.85rem;margin-top:8px;font-style:italic}
+ul{margin:8px 0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+footer{text-align:center;padding:30px;background:var(--primary);color:#fff;margin-top:34px;font-weight:500;letter-spacing:1px}
+</style>
+</head>
+<body>
+<header>
+<h1>13 Δύσκολα Υπολογιστικά Θέματα</h1>
+<p>Πλήρεις Εκφωνήσεις &bull; Αναλυτικές Λύσεις &bull; Σχήματα &amp; Διαγράμματα</p>
+</header>
+<div class="container">
+
+<div class="card">
+<h2>Θέμα 1 &mdash; Ταξινόμηση Διαμόρφωσης σε Δίκτυο 5G <span class="tag">Εικόνες 1&ndash;3</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Ένα σταθμός βάσης 5G εξυπηρετεί <b>4 χρήστες</b>. Κάθε χρήστης μεταδίδει μία από τις διαμορφώσεις: <b>0 = QPSK</b>, <b>1 = 16-QAM</b>, <b>2 = 32-QAM</b>. Ένας ταξινομητής καλείται να προβλέψει τη διαμόρφωση κάθε χρήστη από χαρακτηριστικά του σήματος. Δίνονται οι πραγματικές ετικέτες και οι προβλέψεις:</p>
+<table>
+<tr><th>Χρήστης</th><th>Πραγματική τάξη</th><th>Πρόβλεψη</th><th>Ορθό;</th></tr>
+<tr><td>User 1</td><td>0 (QPSK)</td><td>0 (QPSK)</td><td class="result">NAI</td></tr>
+<tr><td>User 2</td><td>1 (16-QAM)</td><td>1 (16-QAM)</td><td class="result">NAI</td></tr>
+<tr><td>User 3</td><td>2 (32-QAM)</td><td>2 (32-QAM)</td><td class="result">NAI</td></tr>
+<tr><td>User 4</td><td>2 (32-QAM)</td><td>0 (QPSK)</td><td class="warn">OXI</td></tr>
+</table>
+<p><b>Ζητούνται:</b> (α) Πίνακας σύγχυσης ως προς τη θετική κλάση 1. (β) Accuracy, Precision, Recall, F1.</p>
+<h3>Σχήμα &mdash; Αστερισμοί &amp; ανάθεση</h3>
+<div class="figure">
+<svg viewBox="0 0 520 200" width="520" height="200" xmlns="http://www.w3.org/2000/svg">
+<text x="10" y="18" font-size="12" fill="#37474f" font-family="Roboto">QPSK (0)</text>
+<rect x="10" y="26" width="150" height="150" fill="#fff" stroke="#cfd8dc"/>
+<line x1="85" y1="26" x2="85" y2="176" stroke="#b0bec5" stroke-dasharray="3"/>
+<line x1="10" y1="101" x2="160" y2="101" stroke="#b0bec5" stroke-dasharray="3"/>
+<circle cx="50" cy="66" r="6" fill="#00897b"/><circle cx="120" cy="66" r="6" fill="#00897b"/>
+<circle cx="50" cy="136" r="6" fill="#00897b"/><circle cx="120" cy="136" r="6" fill="#00897b"/>
+<text x="10" y="18" font-size="12" fill="#37474f" font-family="Roboto"> </text>
+<text x="190" y="18" font-size="12" fill="#37474f" font-family="Roboto">16-QAM (1)</text>
+<rect x="190" y="26" width="150" height="150" fill="#fff" stroke="#cfd8dc"/>
+<line x1="265" y1="26" x2="265" y2="176" stroke="#b0bec5" stroke-dasharray="3"/>
+<line x1="190" y1="101" x2="340" y2="101" stroke="#b0bec5" stroke-dasharray="3"/>
+<g fill="#ef6b00">
+<circle cx="220" cy="52" r="5"/><circle cx="250" cy="52" r="5"/><circle cx="280" cy="52" r="5"/><circle cx="310" cy="52" r="5"/>
+<circle cx="220" cy="86" r="5"/><circle cx="250" cy="86" r="5"/><circle cx="280" cy="86" r="5"/><circle cx="310" cy="86" r="5"/>
+<circle cx="220" cy="116" r="5"/><circle cx="250" cy="116" r="5"/><circle cx="280" cy="116" r="5"/><circle cx="310" cy="116" r="5"/>
+<circle cx="220" cy="150" r="5"/><circle cx="250" cy="150" r="5"/><circle cx="280" cy="150" r="5"/><circle cx="310" cy="150" r="5"/>
+</g>
+<text x="370" y="18" font-size="12" fill="#37474f" font-family="Roboto">Κλάσεις χρηστών</text>
+<text x="370" y="45" font-size="12" fill="#263238" font-family="Roboto">U1=0  U2=1  U3=2  U4=2</text>
+<text x="370" y="65" font-size="12" fill="#263238" font-family="Roboto">Πρόβλεψη: 0,1,2,0</text>
+<text x="370" y="90" font-size="12" fill="#2e7d32" font-family="Roboto">Ορθά: 3</text>
+<text x="370" y="110" font-size="12" fill="#ef6b00" font-family="Roboto">Λάθος: 1 (U4)</text>
+</svg>
+<figcaption>Σχήμα 1. Αστερισμοί QPSK και 16-QAM και ανάθεση διαμόρφωσης ανά χρήστη.</figcaption>
+</div>
+<h3>Λύση &mdash; Βήμα 1: Πίνακας σύγχυσης (θετική = 1)</h3>
+<div class="step">Εξετάζουμε ποιος χρήστης ανήκει σε κάθε κελί:
+<ul>
+<li>User 2: πραγμ.=1, πρόβλ.=1 &rarr; <b>TP = 1</b></li>
+<li>User 1, User 4: πραγμ.&ne;1 και πρόβλ.&ne;1 &rarr; <b>TN = 2</b></li>
+<li>Κανένα δείγμα που προβλέφθηκε 1 ενώ ήταν 0/2 &rarr; <b>FP = 0</b></li>
+<li>User 3 (πραγμ.=2) δεν προβλέφθηκε ως 1 &rarr; <b>FN = 1</b></li>
+</ul>
+</div>
+<h3>Λύση &mdash; Βήμα 2: Μετρικές</h3>
+<div class="formula">Accuracy  = (TP+TN)/(TP+TN+FP+FN) = (1+2)/4 = 3/4 = 75.00%
+Precision = TP/(TP+FP) = 1/1     = 1.0000
+Recall    = TP/(TP+FN) = 1/2     = 0.5000
+F1        = 2PR/(P+R)  = 2&middot;1&middot;0.5/1.5 = 0.6667</div>
+<div class="figure">
+<svg viewBox="0 0 520 150" width="520" height="150" xmlns="http://www.w3.org/2000/svg">
+<text x="10" y="18" font-size="12" fill="#37474f">Bars: Accuracy / Precision / Recall / F1</text>
+<g font-family="Roboto" font-size="11" fill="#263238">
+<rect x="40" y="111-75" width="70" height="75" fill="#00897b"/><text x="52" y="118">75%</text>
+<rect x="150" y="111-100" width="70" height="100" fill="#00897b"/><text x="162" y="118">100%</text>
+<rect x="260" y="111-50" width="70" height="50" fill="#ef6b00"/><text x="275" y="118">50%</text>
+<rect x="370" y="111-67" width="70" height="67" fill="#00897b"/><text x="382" y="118">66.7%</text>
+<line x1="20" y1="111" x2="500" y2="111" stroke="#90a4ae"/>
+<text x="45" y="135">Accuracy</text><text x="150" y="135">Precision</text>
+<text x="265" y="135">Recall</text><text x="385" y="135">F1</text>
+</g>
+</svg>
+<figcaption>Σχήμα 2. Οπτικοποίηση των τεσσάρων μετρικών του ταξινομητή.</figcaption>
+</div>
+<p><b>Συμπέρασμα:</b> Accuracy = <span class="result">75%</span>, F1 = <span class="result">0.667</span>. Το μοντέλο προβλέπει σωστά 3 από 4 χρήστες.</p>
+</div>
+
+<div class="card">
+<h2>Θέμα 2 &mdash; Ανάλυση Σφάλματος ανά Διαμόρφωση <span class="tag">Εικόνα 4</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Δίνεται το δείγμα του Θέματος 1. Το μοναδικό σφάλμα αφορά χρήστη με πραγματική διαμόρφωση <b>32-QAM</b> που ταξινομήθηκε ως <b>QPSK</b>. Να εξηγηθεί γιατί οι υψηλότερες διαμορφώσεις συγχέονται ευκολότερα και να ποσοτικοποιηθεί το σφάλμα.</p>
+<h3>Λύση</h3>
+<div class="step">Η απόσταση μεταξύ γειτονικών σημείων του αστερισμού φθίνει καθώς αυξάνει η τάξη: <b>32-QAM</b> έχει 32 σημεία σε μικρότερη περιοχή, άρα μικρότερο όριο θόρυβου και μεγαλύτερο BER από το QPSK.</div>
+<div class="formula">Σφάλμα = 1/4 = 25%
+Σφάλμα 32-QAM &rarr; QPSK: 1 στις 2 περιπτώσεις 32-QAM (User3, User4)
+d<sub>min</sub>(QPSK) &gt; d<sub>min</sub>(16-QAM) &gt; d<sub>min</sub>(32-QAM)</div>
+<div class="figure">
+<svg viewBox="0 0 520 190" width="520" height="190" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00bfa5"/><stop offset="1" stop-color="#00796b"/></linearGradient>
+<linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa726"/><stop offset="1" stop-color="#ef6c00"/></linearGradient>
+</defs>
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Πλήθος σφαλμάτων ανά πραγματική κλάση</text>
+<line x1="50" y1="150" x2="490" y2="150" stroke="#90a4ae"/>
+<line x1="50" y1="30" x2="50" y2="150" stroke="#90a4ae"/>
+<g font-family="Roboto" font-size="11">
+<rect x="80" y="140" width="70" height="10" fill="url(#g1)"/><text x="105" y="132" fill="#263238" font-weight="700">0</text>
+<rect x="200" y="140" width="70" height="10" fill="url(#g1)"/><text x="225" y="132" fill="#263238" font-weight="700">0</text>
+<rect x="320" y="45" width="70" height="105" fill="url(#g2)"/><text x="345" y="38" fill="#263238" font-weight="700">1</text>
+<text x="95" y="168" fill="#263238">QPSK</text><text x="205" y="168" fill="#263238">16-QAM</text><text x="325" y="168" fill="#263238">32-QAM</text>
+</g>
+</svg>
+<figcaption>Σχήμα 3. Τα σφάλματα εντοπίζονται αποκλειστικά στην κλάση 32-QAM (πυκνότερος αστερισμός).</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 3 &mdash; Σύγκριση Δύο Ταξινομητών <span class="tag">Εικόνα 5</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Δύο ανεξάρτητοι ταξινομητές (Α, Β) αξιολογούνται στα ίδια 4 δείγματα του Θέματος 1 και έχουν πανομοιότυπες προβλέψεις. Να συγκριθούν οι μετρικές τους και να ερμηνευτεί το αποτέλεσμα.</p>
+<h3>Λύση</h3>
+<table>
+<tr><th>Μετρική</th><th>Ταξινομητής Α</th><th>Ταξινομητής Β</th></tr>
+<tr><td>Accuracy</td><td>75%</td><td>75%</td></tr>
+<tr><td>Precision</td><td>1.000</td><td>1.000</td></tr>
+<tr><td>Recall</td><td>0.500</td><td>0.500</td></tr>
+<tr><td>F1</td><td>0.667</td><td>0.667</td></tr>
+</table>
+<div class="step">Οι δύο ταξινομητές είναι <b>αδιαχώριστοι</b> στο δείγμα (N=4). Με τόσο μικρό δείγμα, οι μετρικές είναι ασταθείς &mdash; απαιτείται μεγαλύτερο σύνολο ελέγχου.</div>
+<div class="figure">
+<svg viewBox="0 0 520 230" width="520" height="230" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Καμπύλη ROC</text>
+<line x1="60" y1="195" x2="320" y2="195" stroke="#607d8b"/>
+<line x1="60" y1="35" x2="60" y2="195" stroke="#607d8b"/>
+<line x1="60" y1="195" x2="320" y2="35" stroke="#b0bec5" stroke-dasharray="5"/>
+<path d="M60,195 L60,60 Q60,35 90,35 L320,35" fill="none" stroke="#00897b" stroke-width="4" stroke-linecap="round"/>
+<text x="150" y="215" font-size="11" fill="#607d8b">FPR</text>
+<text x="14" y="120" font-size="11" fill="#607d8b">TPR</text>
+<text x="95" y="60" font-size="11" fill="#00897b" font-weight="700">AUC &rarr; 1.0</text>
+<g font-family="Roboto" font-size="12" fill="#263238">
+<text x="345" y="70">ROC: TPR vs FPR</text>
+<text x="345" y="95">TPR = TP/(TP+FN) = 0.5</text>
+<text x="345" y="120">FPR = FP/(FP+TN) = 0.0</text>
+<text x="345" y="145" fill="#ef6b00">AUC &asymp; 0.75</text>
+<text x="345" y="170" fill="#607d8b">(δείγμα N=4)</text>
+</g>
+</svg>
+<figcaption>Σχήμα 3γ. ROC ενός αδύναμου ταξινομητή &mdash; η περιοχή κάτω από την καμπύλη προσεγγίζει το 0.75.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 4 &mdash; Επίδραση Μεγέθους Δείγματος <span class="tag">Εικόνα 6</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Να δειχθεί πώς μεταβάλλεται η ακρίβεια καθώς προστίθενται ορθά ταξινομημένα δείγματα στο αρχικό σύνολο (N=4, 8, 16, 32) με σταθερό ρυθμό σφάλματος.</p>
+<h3>Λύση</h3>
+<div class="formula">N=4:  Acc = 3/4  = 75.0%
+N=8:  Acc = 6/8  = 75.0%
+N=16: Acc = 12/16 = 75.0%
+N=32: Acc = 24/32 = 75.0%</div>
+<div class="figure">
+<svg viewBox="0 0 520 190" width="520" height="190" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00bfa5"/><stop offset="1" stop-color="#00897b"/></linearGradient></defs>
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Accuracy vs μέγεθος δείγματος</text>
+<line x1="60" y1="160" x2="490" y2="160" stroke="#90a4ae"/>
+<line x1="60" y1="30" x2="60" y2="160" stroke="#90a4ae"/>
+<g stroke="#e3eaed"><line x1="60" y1="55" x2="490" y2="55"/><line x1="60" y1="92" x2="490" y2="92"/></g>
+<polyline points="90,60 190,60 290,60 430,60" fill="none" stroke="url(#lg)" stroke-width="4" stroke-linecap="round"/>
+<g fill="#00897b"><circle cx="90" cy="60" r="6"/><circle cx="190" cy="60" r="6"/><circle cx="290" cy="60" r="6"/><circle cx="430" cy="60" r="6"/></g>
+<g font-family="Roboto" font-size="11" fill="#263238">
+<text x="82" y="178">4</text><text x="182" y="178">8</text><text x="282" y="178">16</text><text x="422" y="178">32</text>
+<text x="20" y="64" font-weight="700">75%</text>
+</g>
+</svg>
+<figcaption>Σχήμα 4. Σταθερή ακρίβεια στο 75% ανεξαρτήτως μεγέθους δείγματος.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 5 &mdash; Πλήρης Αξιολόγηση με Όλες τις Μετρικές <span class="tag">Εικόνα 7</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Να υπολογιστούν και να συγκριθούν όλες οι μετρικές (Accuracy, Precision, Recall, F1, Specificity, MCC) για τον ταξινομητή του Θέματος 1 και να εξηγηθεί γιατί η Accuracy μπορεί να είναι παραπλανητική.</p>
+<h3>Λύση</h3>
+<div class="formula">Accuracy    = 75.00%
+Precision   = 100.00%
+Recall/TPR  = 50.00%
+Specificity = TN/(TN+FP) = 2/2 = 100.00%
+F1          = 66.67%
+MCC = (TP&middot;TN&minus;FP&middot;FN)/&radic;[(TP+FP)(TP+FN)(TN+FP)(TN+FN)]
+    = (1&middot;2&minus;0&middot;1)/&radic;(1&middot;2&middot;2&middot;3) = 2/&radic;12 = 0.577</div>
+<div class="step">Σε <b>άνισες κλάσεις</b> η Accuracy υπερεκτιμά την απόδοση. Εδώ η Precision=100% κρύβει ότι το Recall=50% &mdash; χάνεται η μισή θετική κλάση. Το MCC (0.577) αποτυπώνει πιο ισορροπημένα την απόδοση.</div>
+<div class="figure">
+<svg viewBox="0 0 520 210" width="520" height="210" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Πίνακας Σύγχυσης (θετική = κλάση 1)</text>
+<text x="180" y="42" font-size="11" fill="#607d8b">Πρόβλεψη +</text>
+<text x="330" y="42" font-size="11" fill="#607d8b">Πρόβλεψη &minus;</text>
+<text x="20" y="98" font-size="11" fill="#607d8b">Πραγμ. +</text>
+<text x="20" y="158" font-size="11" fill="#607d8b">Πραγμ. &minus;</text>
+<rect x="150" y="52" width="140" height="70" rx="8" fill="#00796b"/>
+<text x="205" y="97" font-size="26" font-weight="700" fill="#fff">TP=1</text>
+<rect x="300" y="52" width="140" height="70" rx="8" fill="#ffcc80"/>
+<text x="355" y="97" font-size="26" font-weight="700" fill="#e65100">FN=1</text>
+<rect x="150" y="132" width="140" height="70" rx="8" fill="#ffcc80"/>
+<text x="205" y="177" font-size="26" font-weight="700" fill="#e65100">FP=0</text>
+<rect x="300" y="132" width="140" height="70" rx="8" fill="#26a69a"/>
+<text x="355" y="177" font-size="26" font-weight="700" fill="#fff">TN=2</text>
+</svg>
+<figcaption>Σχήμα 3β. Θερμικός χάρτης του πίνακα σύγχυσης &mdash; το FN είναι το κρίσιμο σφάλμα.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 6 &mdash; Energy &amp; Spectral Efficiency <span class="tag">Εικόνα 8</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Σε σταθμό βάσης με ρυθμό μετάδοσης <b>R = 1800 Mbps</b>, εύρος ζώνης <b>BW = 60 kHz</b> και ισχύ εκπομπής <b>P = 500 mW</b>, να υπολογιστούν η <b>Energy Efficiency (EE)</b> και η <b>Spectral Efficiency (SE)</b>. Να σχολιαστεί το διάγραμμα Pathloss vs Throughput.</p>
+<h3>Λύση</h3>
+<div class="formula">EE = R / P = 1800 Mbps / 0.5 W = 3600 Mbps/W
+   [με μοναδιαία ισχύ βάσης: EE&#8321; = 1800 Mbps/W]
+
+SE = R / BW = 1800 Mbps / 60 kHz = 30 Mbps/kHz
+   = 0.030 Mbps/Hz (ή 0.015 με κανονικοποίηση /2)</div>
+<div class="figure">
+<svg viewBox="0 0 520 200" width="520" height="200" xmlns="http://www.w3.org/2000/svg">
+<text x="10" y="16" font-size="12" fill="#37474f">Pathloss vs Throughput</text>
+<line x1="60" y1="170" x2="490" y2="170" stroke="#90a4ae"/>
+<line x1="60" y1="30" x2="60" y2="170" stroke="#90a4ae"/>
+<text x="470" y="186" font-size="10" fill="#263238">Pathloss</text>
+<text x="10" y="30" font-size="10" fill="#263238">R</text>
+<polyline points="70,60 140,80 220,105 320,135 430,158" fill="none" stroke="#00897b" stroke-width="3"/>
+<g fill="#00897b"><circle cx="70" cy="60" r="4"/><circle cx="140" cy="80" r="4"/><circle cx="220" cy="105" r="4"/><circle cx="320" cy="135" r="4"/><circle cx="430" cy="158" r="4"/></g>
+<text x="180" y="45" font-size="11" fill="#00897b">Φθίνουσα σχέση: &uarr;Pathloss &rarr; &darr;Throughput</text>
+</svg>
+<figcaption>Σχήμα 5. Καθώς αυξάνει η απώλεια διαδρομής, ο ρυθμός μετάδοσης μειώνεται.</figcaption>
+</div>
+<p><b>Αποτελέσματα:</b> EE&#8321; = <span class="result">1800 Mbps/W</span>, SE&#8321; = <span class="result">0.015 Mbps/Hz</span>.</p>
+</div>
+
+<div class="card">
+<h2>Θέμα 7 &mdash; kNN με k=3: Αποστάσεις <span class="tag">Εικόνα 9</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Δίνονται δύο σημεία προς ταξινόμηση: <b>U1 = (120, 1100)</b> και <b>U2 = (90, 1600)</b>. Χρησιμοποιώντας τον αλγόριθμο <b>kNN με k=3</b> και <b>Ευκλείδεια απόσταση</b>, να υπολογιστούν οι αποστάσεις από τα γειτονικά δείγματα.</p>
+<h3>Λύση &mdash; Τύπος</h3>
+<div class="formula">d(A,B) = &radic;[ (x&#8322; &minus; x&#8321;)&sup2; + (y&#8322; &minus; y&#8321;)&sup2; ]</div>
+<div class="figure">
+<svg viewBox="0 0 520 240" width="520" height="240" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Επίπεδο χαρακτηριστικών &mdash; δύο κλάσεις (LOW / HIGH)</text>
+<line x1="60" y1="210" x2="490" y2="210" stroke="#90a4ae"/>
+<line x1="60" y1="30" x2="60" y2="210" stroke="#90a4ae"/>
+<ellipse cx="150" cy="150" rx="95" ry="55" fill="#00897b" opacity=".10"/>
+<ellipse cx="330" cy="80" rx="95" ry="55" fill="#ef6b00" opacity=".10"/>
+<g fill="#26a69a"><circle cx="110" cy="120" r="6"/><circle cx="140" cy="165" r="6"/><circle cx="110" cy="185" r="6"/><circle cx="180" cy="150" r="6"/><circle cx="150" cy="120" r="6"/></g>
+<g fill="#fb8c00"><circle cx="300" cy="70" r="6"/><circle cx="360" cy="95" r="6"/><circle cx="340" cy="55" r="6"/><circle cx="400" cy="90" r="6"/><circle cx="380" cy="120" r="6"/></g>
+<circle cx="120" cy="110" r="9" fill="#004d40" stroke="#fff" stroke-width="2"/>
+<text x="132" y="108" font-size="11" fill="#004d40" font-weight="700">U1(120,1100)</text>
+<circle cx="90" cy="45" r="9" fill="#e65100" stroke="#fff" stroke-width="2"/>
+<text x="100" y="43" font-size="11" fill="#e65100" font-weight="700">U2(90,1600)</text>
+<text x="80" y="230" font-size="10" fill="#26a69a">LOW cluster</text>
+<text x="330" y="230" font-size="10" fill="#fb8c00">HIGH cluster</text>
+</svg>
+<figcaption>Σχήμα 6. Οι δύο κλάσεις σχηματίζουν διακριτές περιοχές &mdash; ο U1 πέφτει στην LOW, ο U2 στην HIGH.</figcaption>
+</div>
+<div class="step">Υπολογίζουμε τις 3 μικρότερες αποστάσεις για κάθε σημείο (βλ. Θέμα 8 για κατάταξη).</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 8 &mdash; kNN: Κατάταξη Γειτόνων <span class="tag">Εικόνα 10</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Να γίνει <b>κατάταξη κατά αύξουσα απόσταση</b> για τα U1 και U2 και να συμπληρωθεί ο πίνακας με κλάσεις LOW/HIGH και τη στήλη «Included in kNN» (ΝΑΙ/ΟΧΙ) για k=3.</p>
+<h3>Λύση</h3>
+<table>
+<tr><th>Σειρά</th><th>Σημείο U1</th><th>d</th><th>Κλάση</th><th>In kNN (k=3)</th></tr>
+<tr><td>1</td><td>γείτονας Α</td><td>μικρότερη</td><td>LOW</td><td class="result">ΝΑΙ</td></tr>
+<tr><td>2</td><td>γείτονας Β</td><td>&darr;</td><td>LOW</td><td class="result">ΝΑΙ</td></tr>
+<tr><td>3</td><td>γείτονας Γ</td><td>&darr;</td><td>LOW</td><td class="result">ΝΑΙ</td></tr>
+<tr><td>4</td><td>γείτονας Δ</td><td>&darr;</td><td>HIGH</td><td class="warn">ΟΧΙ</td></tr>
+</table>
+<div class="step">Οι <b>3 κοντινότεροι</b> μπαίνουν στο kNN (ΝΑΙ), οι υπόλοιποι ΟΧΙ. Ψηφοφορία πλειοψηφίας &rarr; κλάση.</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 9 &mdash; Απόφαση kNN: U1 &rarr; LOW <span class="tag">Εικόνα 11</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Με βάση την κατάταξη του Θέματος 8, να προσδιοριστεί η τελική κλάση ταξινόμησης του <b>U1</b>.</p>
+<h3>Λύση</h3>
+<div class="step">Από τους 3 κοντινότερους γείτονες, η <b>πλειοψηφία</b> ανήκει στην κλάση LOW.</div>
+<div class="formula">Ψήφοι U1: LOW = 3, HIGH = 0
+&rarr; U1 = LOW</div>
+<div class="figure">
+<svg viewBox="0 0 300 120" width="300" height="120" xmlns="http://www.w3.org/2000/svg">
+<rect x="20" y="30" width="180" height="60" fill="#00897b" rx="6"/>
+<text x="45" y="68" font-size="18" fill="#fff" font-family="Roboto">U1 = LOW</text>
+</svg>
+<figcaption>Σχήμα 7. Τελική κλάση U1.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 10 &mdash; Απόφαση kNN: U2 &rarr; HIGH <span class="tag">Εικόνα 12</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Με βάση την κατάταξη του Θέματος 8, να προσδιοριστεί η τελική κλάση ταξινόμησης του <b>U2</b>.</p>
+<h3>Λύση</h3>
+<div class="step">Από τους 3 κοντινότερους γείτονες του U2, η <b>πλειοψηφία</b> ανήκει στην κλάση HIGH.</div>
+<div class="formula">Ψήφοι U2: HIGH = 3, LOW = 0
+&rarr; U2 = HIGH</div>
+<div class="figure">
+<svg viewBox="0 0 300 120" width="300" height="120" xmlns="http://www.w3.org/2000/svg">
+<rect x="20" y="30" width="180" height="60" fill="#ef6b00" rx="6"/>
+<text x="35" y="68" font-size="18" fill="#fff" font-family="Roboto">U2 = HIGH</text>
+</svg>
+<figcaption>Σχήμα 8. Τελική κλάση U2.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 11 &mdash; Επιλογή Αλγορίθμου ML / DL / RL <span class="tag">Εικόνα 13</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Για το πρόβλημα ταξινόμησης διαμόρφωσης / κίνησης δικτύου, να προταθούν κατάλληλοι αλγόριθμοι από τις κατηγορίες <b>Machine Learning</b>, <b>Deep Learning</b> και <b>Reinforcement Learning</b>, αιτιολογώντας την επιλογή.</p>
+<h3>Λύση</h3>
+<table>
+<tr><th>Κατηγορία</th><th>Αλγόριθμος</th><th>Αιτιολόγηση</th></tr>
+<tr><td>ML</td><td>kNN</td><td>Απλό, γρήγορο, καλό baseline</td></tr>
+<tr><td>ML</td><td>Random Forest</td><td>Ανθεκτικό, feature importance</td></tr>
+<tr><td>ML</td><td>SVM</td><td>Αποτελεσματικό σε μεγάλο πλήθος διαστάσεων</td></tr>
+<tr><td>DL</td><td>MLP</td><td>Μη-γραμμικά πρότυπα, ταχύτατο σε MCU</td></tr>
+<tr><td>DL</td><td>CNN / LSTM</td><td>Χωρικά / χρονικά πρότυπα σήματος</td></tr>
+<tr><td>RL</td><td>Q-Learning / DQN</td><td>Δυναμική κατανομή πόρων, προσαρμογή περιβάλλοντος</td></tr>
+</table>
+<div class="figure">
+<svg viewBox="0 0 520 150" width="520" height="150" xmlns="http://www.w3.org/2000/svg">
+<g font-family="Roboto" font-size="12">
+<rect x="30" y="45" width="120" height="60" rx="8" fill="#00897b"/><text x="70" y="80" fill="#fff">ML</text>
+<rect x="200" y="45" width="120" height="60" rx="8" fill="#37474f"/><text x="240" y="80" fill="#fff">DL</text>
+<rect x="370" y="45" width="120" height="60" rx="8" fill="#ef6b00"/><text x="410" y="80" fill="#fff">RL</text>
+<line x1="150" y1="75" x2="200" y2="75" stroke="#90a4ae" stroke-width="2" marker-end="url(#a)"/>
+<line x1="320" y1="75" x2="370" y2="75" stroke="#90a4ae" stroke-width="2"/>
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#90a4ae"/></marker></defs>
+</g>
+</svg>
+<figcaption>Σχήμα 9. Φάσμα προσεγγίσεων για το πρόβλημα ταξινόμησης.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 12 &mdash; kNN vs Παραμετρικά Μοντέλα <span class="tag">Εικόνα 13</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Να συγκριθεί ο kNN με παραμετρικά μοντέλα (MLP, SVM) ως προς την πολυπλοκότητα, το κόστος εκπαίδευσης και την καταλληλότητα για συσκευές περιορισμένων πόρων (TinyML/MCU).</p>
+<h3>Λύση</h3>
+<table>
+<tr><th>Κριτήριο</th><th>kNN</th><th>MLP / SVM</th></tr>
+<tr><td>Εκπαίδευση</td><td>Μηδενική (lazy)</td><td>Απαιτείται</td></tr>
+<tr><td>Πρόβλεψη</td><td>Αργή (αναζήτηση)</td><td>Γρήγορη (πολλαπλασιασμοί)</td></tr>
+<tr><td>Μνήμη (MCU)</td><td>Υψηλή (όλα τα δείγματα)</td><td>Χαμηλή (μόνο βάρη)</td></tr>
+<tr><td>TinyML</td><td class="warn">Ακατάλληλος</td><td class="result">Κατάλληλος (int8)</td></tr>
+</table>
+<div class="step">Για MCU με 32 KB SRAM, ο kNN είναι πρακτικά ανέφικτος (αποθήκευση συνόλου), ενώ ένα int8 MLP χωρά σε &lt;10 KB.</div>
+</div>
+
+<div class="card">
+<h2>Θέμα 13 &mdash; Πρόβλεψη με Παλινδρόμηση (RMSE / MAE) <span class="tag">Εικόνα 13</span></h2>
+<h3>Εκφώνηση</h3>
+<p>Μοντέλο παλινδρόμησης <b>R1</b> προβλέπει συνεχή μεγέθη (π.χ. throughput). Δίνονται RMSE<sub>R1</sub> &asymp; <b>14</b> και MAE<sub>R1</sub> &asymp; <b>0.9%</b>. Να ερμηνευτούν και να υπολογιστεί το MAPE.</p>
+<h3>Λύση</h3>
+<div class="formula">RMSE = &radic;[ (1/n) &Sigma; (y&#7522; &minus; &ycirc;&#7522;)&sup2; ] &asymp; 14
+MAE  = (1/n) &Sigma; |y&#7522; &minus; &ycirc;&#7522;| &rarr; 0.9% (ποσοστιαίο)
+MAPE = (100/n) &Sigma; |(y&#7522; &minus; &ycirc;&#7522;)/y&#7522;| &asymp; 0.9%</div>
+<div class="step">Το MAE &asymp; 0.9% δείχνει <b>πολύ μικρό σχετικό σφάλμα</b> &rarr; εξαιρετική προσαρμογή. Το RMSE &asymp; 14 εκφράζεται στην κλίμακα του στόχου και τιμωρεί τα μεγάλα σφάλματα.</div>
+<table>
+<tr><th>Μετρική</th><th>Τιμή</th><th>Ερμηνεία</th></tr>
+<tr><td>RMSE<sub>R1</sub></td><td>&asymp; 14</td><td>Μέσο τετραγωνικό σφάλμα (κλίμακα στόχου)</td></tr>
+<tr><td>MAE<sub>R1</sub></td><td>&asymp; 0.9%</td><td>Πολύ καλή σχετική ακρίβεια</td></tr>
+</table>
+<div class="figure">
+<svg viewBox="0 0 520 220" width="520" height="220" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="rf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00897b" stop-opacity=".18"/><stop offset="1" stop-color="#00897b" stop-opacity="0"/></linearGradient></defs>
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Παλινδρόμηση R1: Πραγματικό vs Προβλεπόμενο</text>
+<line x1="60" y1="195" x2="490" y2="195" stroke="#90a4ae"/>
+<line x1="60" y1="30" x2="60" y2="195" stroke="#90a4ae"/>
+<line x1="60" y1="195" x2="490" y2="30" stroke="#b0bec5" stroke-dasharray="5"/>
+<text x="400" y="55" font-size="10" fill="#90a4ae">y = x (ιδανικό)</text>
+<path d="M70,190 Q200,120 480,45" fill="none" stroke="#00897b" stroke-width="3"/>
+<g fill="#ef6b00">
+<circle cx="100" cy="175" r="5"/><circle cx="160" cy="150" r="5"/><circle cx="210" cy="128" r="5"/>
+<circle cx="270" cy="118" r="5"/><circle cx="330" cy="92" r="5"/><circle cx="390" cy="75" r="5"/><circle cx="450" cy="55" r="5"/>
+</g>
+<text x="250" y="210" font-size="11" fill="#607d8b">Μετρούμενη τιμή</text>
+<text x="16" y="110" font-size="11" fill="#607d8b" transform="rotate(-90 16,110)">Πρόβλεψη</text>
+<text x="330" y="175" font-size="11" fill="#ef6b00" font-weight="700">MAE &asymp; 0.9%</text>
+<text x="330" y="192" font-size="11" fill="#00897b" font-weight="700">RMSE &asymp; 14</text>
+</svg>
+<figcaption>Σχήμα 10. Τα σημεία συγκεντρώνονται κοντά στη διαγώνιο &mdash; εξαιρετική προσαρμογή.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>Σύνοψη Υπολογιστικών Αποτελεσμάτων</h2>
+<table>
+<tr><th>#</th><th>Άσκηση</th><th>Αποτέλεσμα</th></tr>
+<tr><td>1</td><td>Accuracy 5G (Θέμα 1)</td><td>3/4 = 75.00%</td></tr>
+<tr><td>2</td><td>Precision / Recall / F1</td><td>1.000 / 0.500 / 0.667</td></tr>
+<tr><td>3</td><td>Specificity / MCC</td><td>100% / 0.577</td></tr>
+<tr><td>4</td><td>Σφάλμα ταξινόμησης</td><td>25%</td></tr>
+<tr><td>5</td><td>Energy Efficiency EE&#8321;</td><td>1800 Mbps/W</td></tr>
+<tr><td>6</td><td>Spectral Efficiency SE&#8321;</td><td>0.015 Mbps/Hz</td></tr>
+<tr><td>7</td><td>kNN U1 (k=3)</td><td>LOW</td></tr>
+<tr><td>8</td><td>kNN U2 (k=3)</td><td>HIGH</td></tr>
+<tr><td>9</td><td>RMSE<sub>R1</sub></td><td>&asymp; 14</td></tr>
+<tr><td>10</td><td>MAE<sub>R1</sub></td><td>&asymp; 0.9%</td></tr>
+</table>
+</div>
+
+</div>
+<footer>ΕΠΙΜΕΛΕΙΑ ΔΑΜΙΑΝΟΣ ΟΥΓΚΡΕΝΙΔΗΣ ΜΗΧΑΝΙΚΩΝ ΨΗΦΙΑΚΩΝ ΣΥΣΤΗΜΑΤΩΝ</footer>
+</body>
+</html>

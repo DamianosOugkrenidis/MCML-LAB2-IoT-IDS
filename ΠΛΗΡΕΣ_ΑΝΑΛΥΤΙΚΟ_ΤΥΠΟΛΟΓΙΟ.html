@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Πλήρες Αναλυτικό Τυπολόγιο</title>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--primary:#37474f;--accent:#00897b;--bg:#eceff1;--card:#fff;--text:#263238;--code:#1e272e}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Roboto',sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+header{background:linear-gradient(135deg,#37474f,#00897b);color:#fff;padding:36px 20px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+header h1{margin:0;font-weight:500;font-size:1.9rem}
+header p{margin:8px 0 0;opacity:.85}
+.container{max-width:1080px;margin:0 auto;padding:20px}
+.card{background:var(--card);border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.12);padding:22px;margin:22px 0;border-left:5px solid var(--accent)}
+.card h2{margin-top:0;color:var(--primary);font-weight:500;font-size:1.35rem}
+.card h3{color:var(--accent);font-weight:500;font-size:1.05rem;margin:14px 0 4px}
+.formula{background:var(--code);color:#eceff1;padding:12px 14px;border-radius:6px;font-family:'Consolas',monospace;overflow-x:auto;margin:10px 0;font-size:.95rem;white-space:pre-wrap}
+.note{background:#f5f7f8;border-left:3px solid var(--accent);padding:10px 14px;margin:10px 0;border-radius:4px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.9rem}
+th,td{border:1px solid #cfd8dc;padding:7px 9px;text-align:left}
+th{background:var(--primary);color:#fff;font-weight:500}
+tr:nth-child(even){background:#f5f7f8}
+ul{margin:6px 0}
+.figure{text-align:center;margin:16px 0}
+.figure svg{max-width:100%;height:auto;background:linear-gradient(180deg,#ffffff,#f4f8f9);border-radius:12px;border:1px solid #dbe4e8;box-shadow:0 4px 14px rgba(38,50,56,.10)}
+.figure figcaption{color:var(--muted,#607d8b);font-size:.85rem;margin-top:8px;font-style:italic}
+footer{text-align:center;padding:28px;background:var(--primary);color:#fff;margin-top:30px;font-weight:500;letter-spacing:1px}
+</style>
+</head>
+<body>
+<header>
+<h1>Πλήρες Αναλυτικό Τυπολόγιο</h1>
+<p>Μηχανική Μάθηση &bull; Νευρωνικά Δίκτυα &bull; Κβάντιση &bull; Μετρικές &bull; kNN &bull; Παλινδρόμηση &bull; 5G &bull; EE/SE</p>
+</header>
+<div class="container">
+
+<div class="card">
+<h2>1. Μετρικές Ταξινόμησης</h2>
+<h3>Πίνακας Σύγχυσης</h3>
+<table>
+<tr><th></th><th>Πρόβλεψη +</th><th>Πρόβλεψη &minus;</th></tr>
+<tr><td>Πραγματικό +</td><td>TP</td><td>FN</td></tr>
+<tr><td>Πραγματικό &minus;</td><td>FP</td><td>TN</td></tr>
+</table>
+<h3>Βασικοί Τύποι</h3>
+<div class="formula">Accuracy    = (TP + TN) / (TP + TN + FP + FN)
+Precision   = TP / (TP + FP)
+Recall (TPR)= TP / (TP + FN)
+Specificity = TN / (TN + FP)
+FPR         = FP / (FP + TN)
+F1-Score    = 2 &middot; (Precision &middot; Recall) / (Precision + Recall)
+MCC = (TP&middot;TN &minus; FP&middot;FN) / &radic;[(TP+FP)(TP+FN)(TN+FP)(TN+FN)]</div>
+<h3>Μέσοι Όροι (macro / weighted)</h3>
+<div class="formula">Macro-F1   = (1/C) &middot; &Sigma;<sub>c</sub> F1<sub>c</sub>
+Weighted-F1 = &Sigma;<sub>c</sub> (n<sub>c</sub>/N) &middot; F1<sub>c</sub></div>
+<div class="note">Η Accuracy είναι παραπλανητική σε άνισες κλάσεις &mdash; προτιμούμε F1/MCC.</div>
+<div class="figure">
+<svg viewBox="0 0 520 200" width="520" height="200" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Δομή Πίνακα Σύγχυσης</text>
+<text x="185" y="44" font-size="11" fill="#607d8b">Πρόβλεψη +</text>
+<text x="335" y="44" font-size="11" fill="#607d8b">Πρόβλεψη &minus;</text>
+<text x="24" y="95" font-size="11" fill="#607d8b">Πραγμ. +</text>
+<text x="24" y="155" font-size="11" fill="#607d8b">Πραγμ. &minus;</text>
+<rect x="155" y="54" width="140" height="65" rx="8" fill="#00796b"/><text x="210" y="95" font-size="22" font-weight="700" fill="#fff">TP</text>
+<rect x="305" y="54" width="140" height="65" rx="8" fill="#ffcc80"/><text x="360" y="95" font-size="22" font-weight="700" fill="#e65100">FN</text>
+<rect x="155" y="129" width="140" height="65" rx="8" fill="#ffcc80"/><text x="210" y="170" font-size="22" font-weight="700" fill="#e65100">FP</text>
+<rect x="305" y="129" width="140" height="65" rx="8" fill="#26a69a"/><text x="360" y="170" font-size="22" font-weight="700" fill="#fff">TN</text>
+</svg>
+<figcaption>Ο πίνακας σύγχυσης αποτελεί τη βάση όλων των μετρικών ταξινόμησης.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>2. Καμπύλες ROC / PR / AUC</h2>
+<div class="formula">TPR = TP / (TP + FN)      FPR = FP / (FP + TN)
+AUC = &int;<sub>0</sub><sup>1</sup> TPR d(FPR)
+AUPR = &int; Precision d(Recall)</div>
+<div class="note">ROC = TPR vs FPR. PR = Precision vs Recall. Το AUC&rarr;1 σημαίνει άριστη διάκριση.</div>
+<div class="figure">
+<svg viewBox="0 0 520 230" width="520" height="230" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">ROC &amp; PR Curves</text>
+<line x1="55" y1="195" x2="280" y2="195" stroke="#607d8b"/>
+<line x1="55" y1="35" x2="55" y2="195" stroke="#607d8b"/>
+<line x1="55" y1="195" x2="280" y2="35" stroke="#b0bec5" stroke-dasharray="5"/>
+<path d="M55,195 Q55,60 90,55 Q160,45 280,40" fill="none" stroke="#00897b" stroke-width="4"/>
+<path d="M55,195 Q120,120 190,80 Q240,55 280,45" fill="none" stroke="#26a69a" stroke-width="3" stroke-dasharray="6"/>
+<text x="150" y="215" font-size="10" fill="#607d8b">FPR / Recall</text>
+<text x="12" y="115" font-size="10" fill="#607d8b">TPR / Prec</text>
+<text x="150" y="70" font-size="10" fill="#00897b">AUC=1.0</text>
+<text x="170" y="95" font-size="10" fill="#26a69a">AUC=0.85</text>
+<g font-family="Roboto" font-size="11" fill="#263238">
+<text x="300" y="80">TPR = TP/(TP+FN)</text>
+<text x="300" y="105">FPR = FP/(FP+TN)</text>
+<text x="300" y="130">AUC = &int; TPR d(FPR)</text>
+<text x="300" y="155">AUPR = &int; Pr d(Rec)</text>
+</g>
+</svg>
+<figcaption>Αριστερά οι καμπύλες ROC/PR &mdash; δεξιά οι ορισμοί των μεγεθών.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>3. Παλινδρόμηση</h2>
+<div class="formula">MSE  = (1/n) &Sigma; (y<sub>i</sub> &minus; &ycirc;<sub>i</sub>)&sup2;
+RMSE = &radic;MSE
+MAE  = (1/n) &Sigma; |y<sub>i</sub> &minus; &ycirc;<sub>i</sub>|
+MAPE = (100/n) &Sigma; |(y<sub>i</sub> &minus; &ycirc;<sub>i</sub>) / y<sub>i</sub>|
+R&sup2;   = 1 &minus; SS<sub>res</sub>/SS<sub>tot</sub></div>
+<div class="note">Το RMSE τιμωρεί περισσότερο τα μεγάλα σφάλματα· το MAE είναι ο μέσος όρος των απόλυτων σφαλμάτων.</div>
+<div class="figure">
+<svg viewBox="0 0 520 210" width="520" height="210" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Γραμμή Παλινδρόμησης &amp; Υπόλοιπα</text>
+<line x1="60" y1="185" x2="490" y2="185" stroke="#90a4ae"/>
+<line x1="60" y1="30" x2="60" y2="185" stroke="#90a4ae"/>
+<line x1="70" y1="170" x2="470" y2="50" stroke="#00897b" stroke-width="3"/>
+<g fill="#ef6b00">
+<circle cx="120" cy="150" r="5"/><circle cx="200" cy="135" r="5"/><circle cx="280" cy="100" r="5"/><circle cx="360" cy="80" r="5"/><circle cx="440" cy="60" r="5"/>
+</g>
+<g stroke="#b0bec5" stroke-dasharray="3">
+<line x1="120" y1="150" x2="120" y2="158"/><line x1="200" y1="135" x2="200" y2="128"/>
+<line x1="280" y1="100" x2="280" y2="106"/><line x1="360" y1="80" x2="360" y2="74"/><line x1="440" y1="60" x2="440" y2="58"/>
+</g>
+<text x="14" y="110" font-size="10" fill="#607d8b" transform="rotate(-90 14,110)">y</text>
+<text x="250" y="205" font-size="10" fill="#607d8b">x</text>
+<text x="330" y="55" font-size="11" fill="#00897b">y&#770; = wx + b</text>
+</svg>
+<figcaption>Τα κάθετα διακεκομμένα τμήματα είναι τα υπόλοιπα (residuals).</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>4. kNN &mdash; Αλγόριθμος Πλησιέστερων Γειτόνων</h2>
+<h3>Ευκλείδεια Απόσταση</h3>
+<div class="formula">d(A,B) = &radic; &Sigma;<sub>i=1</sub><sup>n</sup> (x<sub>i</sub> &minus; y<sub>i</sub>)&sup2;</div>
+<h3>Manhattan / Minkowski</h3>
+<div class="formula">Manhattan: d = &Sigma; |x<sub>i</sub> &minus; y<sub>i</sub>|
+Minkowski: d = (&Sigma; |x<sub>i</sub> &minus; y<sub>i</sub>|<sup>p</sup>)<sup>1/p</sup></div>
+<h3>Κανόνας Απόφασης</h3>
+<div class="note">Επιλογή k κοντινότερων δειγμάτων &rarr; ψηφοφορία πλειοψηφίας (classification) ή μέσος όρος (regression). Άρτιο k &rarr; tie-break με προτεραιότητα στο κοντινότερο.</div>
+<div class="figure">
+<svg viewBox="0 0 520 210" width="520" height="210" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">kNN με k=3 &mdash; κύκλος απόφασης</text>
+<line x1="60" y1="185" x2="490" y2="185" stroke="#90a4ae"/>
+<line x1="60" y1="30" x2="60" y2="185" stroke="#90a4ae"/>
+<circle cx="240" cy="105" r="70" fill="#00897b" opacity=".08" stroke="#00897b" stroke-dasharray="4"/>
+<circle cx="240" cy="105" r="8" fill="#263238"/>
+<text x="250" y="102" font-size="10" fill="#263238">x&#8320;</text>
+<g fill="#26a69a"><circle cx="210" cy="80" r="6"/><circle cx="280" cy="90" r="6"/><circle cx="230" cy="140" r="6"/></g>
+<g fill="#fb8c00"><circle cx="150" cy="60" r="6"/><circle cx="350" cy="150" r="6"/></g>
+<text x="150" y="200" font-size="10" fill="#26a69a">k=3 πλησιέστεροι &rarr; πλειοψηφία</text>
+</svg>
+<figcaption>Ο κύκλος ορίζει τους k=3 πλησιέστερους γείτονες που ψηφίζουν για την κλάση.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>5. Ενέργεια &amp; Φασματική Απόδοση (5G)</h2>
+<div class="formula">SE = R / BW          [bps/Hz = Mbps/MHz]
+EE = R / P           [bps/W]
+Capacity (Shannon) = BW &middot; log<sub>2</sub>(1 + SINR)
+Pathloss (dB) = 10&middot;log<sub>10</sub>(d) &middot; n + C + 20&middot;log<sub>10</sub>(f)</div>
+<h3>Παράδειγμα</h3>
+<div class="formula">R = 1800 Mbps, BW = 60 kHz, P = 500 mW
+EE = 1800 / 1 = 1800 Mbps/W
+SE = 1800 / 60 = 30 Mbps/kHz &rarr; 0.015 Mbps/Hz</div>
+<div class="figure">
+<svg viewBox="0 0 520 190" width="520" height="190" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Pathloss vs Throughput (EE/SE)</text>
+<line x1="60" y1="160" x2="490" y2="160" stroke="#90a4ae"/>
+<line x1="60" y1="30" x2="60" y2="160" stroke="#90a4ae"/>
+<polyline points="70,55 150,75 240,100 340,130 450,152" fill="none" stroke="#00897b" stroke-width="4" stroke-linecap="round"/>
+<g fill="#00897b"><circle cx="70" cy="55" r="5"/><circle cx="150" cy="75" r="5"/><circle cx="240" cy="100" r="5"/><circle cx="340" cy="130" r="5"/><circle cx="450" cy="152" r="5"/></g>
+<text x="470" y="180" font-size="10" fill="#263238">Pathloss</text>
+<text x="16" y="30" font-size="10" fill="#263238">R</text>
+<text x="160" y="45" font-size="11" fill="#00897b">&uarr;Pathloss &rarr; &darr;Throughput</text>
+</svg>
+<figcaption>Καθώς αυξάνει η απώλεια διαδρομής, ο ρυθμός και κατ' επέκταση η απόδοση μειώνονται.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>6. Διαμορφώσεις 5G &amp; Θεωρία Πληροφορίας</h2>
+<table>
+<tr><th>Διαμόρφωση</th><th>bits/symbol</th><th>Σημεία</th></tr>
+<tr><td>QPSK</td><td>2</td><td>4</td></tr>
+<tr><td>16-QAM</td><td>4</td><td>16</td></tr>
+<tr><td>32-QAM</td><td>5</td><td>32</td></tr>
+<tr><td>64-QAM</td><td>6</td><td>64</td></tr>
+</table>
+<div class="formula">M = 2<sup>b</sup>      SINR = P<sub>signal</sub> / (P<sub>noise</sub> + &Sigma;P<sub>int</sub>)
+BER (QPSK) = Q(&radic;(2&middot;E<sub>b</sub>/N<sub>0</sub>))
+Q(x) = &frac12; &middot; erfc(x/&radic;2)</div>
+</div>
+
+<div class="card">
+<h2>7. Τεχνητό Νευρωνικό Δίκτυο (MLP)</h2>
+<h3>Νευρώνας</h3>
+<div class="formula">z = &Sigma;<sub>i</sub> w<sub>i</sub>x<sub>i</sub> + b
+a = &phi;(z)</div>
+<h3>Συναρτήσεις Ενεργοποίησης</h3>
+<div class="formula">ReLU(x)    = max(0, x)
+Sigmoid(x) = 1 / (1 + e<sup>&minus;x</sup>)
+Tanh(x)    = (e<sup>x</sup> &minus; e<sup>&minus;x</sup>) / (e<sup>x</sup> + e<sup>&minus;x</sup>)
+Softmax(z<sub>i</sub>) = e<sup>z<sub>i</sub></sup> / &Sigma;<sub>j</sub> e<sup>z<sub>j</sub></sup></div>
+<h3>Αριθμός Παραμέτρων</h3>
+<div class="formula">Params = &Sigma;<sub>layer</sub> (n<sub>in</sub> &middot; n<sub>out</sub> + n<sub>out</sub>)</div>
+<div class="figure">
+<svg viewBox="0 0 520 200" width="520" height="200" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Συναρτήσεις Ενεργοποίησης</text>
+<g>
+<line x1="40" y1="170" x2="160" y2="170" stroke="#90a4ae"/><line x1="100" y1="30" x2="100" y2="180" stroke="#90a4ae"/>
+<path d="M55,165 L100,165 L100,50 L145,50" fill="none" stroke="#00897b" stroke-width="3"/>
+<text x="55" y="195" font-size="10" fill="#263238">ReLU</text>
+</g>
+<g>
+<line x1="200" y1="170" x2="320" y2="170" stroke="#90a4ae"/><line x1="260" y1="30" x2="260" y2="180" stroke="#90a4ae"/>
+<path d="M210,160 Q260,110 310,45" fill="none" stroke="#ef6b00" stroke-width="3"/>
+<text x="212" y="195" font-size="10" fill="#263238">Sigmoid</text>
+</g>
+<g>
+<line x1="360" y1="170" x2="490" y2="170" stroke="#90a4ae"/><line x1="425" y1="30" x2="425" y2="180" stroke="#90a4ae"/>
+<path d="M370,175 Q425,140 425,100 Q425,60 480,25" fill="none" stroke="#37474f" stroke-width="3"/>
+<text x="375" y="195" font-size="10" fill="#263238">Tanh</text>
+</g>
+</svg>
+<figcaption>ReLU, Sigmoid και Tanh &mdash; βασικές μη-γραμμικότητες των νευρωνικών δικτύων.</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>8. Εκπαίδευση &amp; Βελτιστοποίηση</h2>
+<div class="formula">Cross-Entropy = &minus; (1/N) &Sigma; &Sigma; y<sub>ic</sub> &middot; log(p<sub>ic</sub>)
+L2 = &lambda; &Sigma; w&sup2;       L1 = &lambda; &Sigma; |w|
+SGD:    w &larr; w &minus; &eta; &middot; &nabla;L
+Adam:   m<sub>t</sub> = &beta;<sub>1</sub>m<sub>t-1</sub> + (1&minus;&beta;<sub>1</sub>)g<sub>t</sub>, v<sub>t</sub> = &beta;<sub>2</sub>v<sub>t-1</sub> + (1&minus;&beta;<sub>2</sub>)g<sub>t</sub>&sup2;
+Accuracy = TP+TN / N</div>
+<div class="note">Standardization: z = (x &minus; &mu;)/&sigma; &nbsp;|&nbsp; MinMax: x' = (x &minus; min)/(max &minus; min)</div>
+</div>
+
+<div class="card">
+<h2>9. Κβάντιση &amp; TinyML</h2>
+<div class="formula">q = round(x / S) + Z          (quantize)
+x = S &middot; (q &minus; Z)               (dequantize)
+S = (max &minus; min) / (q<sub>max</sub> &minus; q<sub>min</sub>)
+Z = round(q<sub>min</sub> &minus; min / S)</div>
+<h3>Συμπίεση</h3>
+<div class="formula">int8 bytes  = N_params &middot; 1 byte
+float32     = N_params &middot; 4 bytes
+Compression = 4&times;
+Size (KB)   = N_params / 1024</div>
+<div class="note">QAT (Quantization-Aware Training) εκπαιδεύει με ψευδο-κβάντιση ώστε το int8 μοντέλο να διατηρεί ακρίβεια.</div>
+<div class="figure">
+<svg viewBox="0 0 520 210" width="520" height="210" xmlns="http://www.w3.org/2000/svg">
+<text x="14" y="18" font-size="12" font-weight="700" fill="#37474f">Γραμμική Κβάντιση (float &rarr; int8)</text>
+<g>
+<line x1="40" y1="170" x2="230" y2="170" stroke="#90a4ae"/>
+<line x1="40" y1="40" x2="40" y2="170" stroke="#90a4ae"/>
+<path d="M45,160 Q140,150 225,55" fill="none" stroke="#ef6b00" stroke-width="3"/>
+<text x="60" y="60" font-size="10" fill="#ef6b00">συνεχές x</text>
+<text x="60" y="195" font-size="10" fill="#263238">float32</text>
+</g>
+<path d="M245,105 L285,105" stroke="#263238" stroke-width="3" marker-end="url(#ar)"/>
+<defs><marker id="ar" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#263238"/></marker></defs>
+<g>
+<line x1="300" y1="170" x2="490" y2="170" stroke="#90a4ae"/>
+<line x1="300" y1="40" x2="300" y2="170" stroke="#90a4ae"/>
+<g fill="#00897b">
+<rect x="315" y="150" width="12" height="20"/><rect x="345" y="130" width="12" height="40"/>
+<rect x="375" y="105" width="12" height="65"/><rect x="405" y="80" width="12" height="90"/><rect x="435" y="60" width="12" height="110"/>
+</g>
+<text x="330" y="195" font-size="10" fill="#263238">int8 (βαθμίδες)</text>
+</g>
+<text x="300" y="35" font-size="10" fill="#00897b">q = round(x/S)+Z</text>
+</svg>
+<figcaption>Αντιστοίχιση συνεχών float τιμών σε διακριτές int8 βαθμίδες (4&times; μικρότερο μέγεθος).</figcaption>
+</div>
+</div>
+
+<div class="card">
+<h2>10. Αξιολόγηση Μοντέλων &amp; Επιλογή</h2>
+<div class="formula">Bias-Variance: E[(y &minus; &ycirc;)&sup2;] = Bias&sup2; + Variance + &sigma;&sup2;
+k-fold CV: χωρισμός σε k υποσύνολα, εκπαίδευση k φορές
+Confusion (binary): TP, TN, FP, FN</div>
+<table>
+<tr><th>Αλγόριθμος</th><th>Κατηγορία</th><th>Χρήση</th></tr>
+<tr><td>kNN</td><td>ML</td><td>Ταξινόμηση/παλινδρόμηση, απλό baseline</td></tr>
+<tr><td>Random Forest</td><td>ML</td><td>Ανθεκτικό, feature importance</td></tr>
+<tr><td>SVM</td><td>ML</td><td>Γραμμικά/μη-γραμμικά (kernel)</td></tr>
+<tr><td>MLP / CNN</td><td>DL</td><td>Πολύπλοκα πρότυπα, εικόνες/σήματα</td></tr>
+<tr><td>LSTM / GRU</td><td>DL</td><td>Χρονοσειρές</td></tr>
+<tr><td>Q-Learning / DQN</td><td>RL</td><td>Δυναμική κατανομή πόρων</td></tr>
+</table>
+</div>
+
+<div class="card">
+<h2>11. Σύγχυση / Συσχέτιση &amp; Πληροφορία</h2>
+<div class="formula">Entropy:  H(X) = &minus; &Sigma; p(x) log<sub>2</sub> p(x)
+Cross-Entropy: H(p,q) = &minus; &Sigma; p(x) log q(x)
+KL: D<sub>KL</sub>(p||q) = &Sigma; p(x) log(p(x)/q(x))
+Info Gain = H(Y) &minus; H(Y|X)
+Correlation: r = cov(X,Y) / (&sigma;<sub>X</sub>&sigma;<sub>Y</sub>)</div>
+</div>
+
+<div class="card">
+<h2>12. Πίνακας Αναφοράς &mdash; Όλοι οι Βασικοί Τύποι</h2>
+<table>
+<tr><th>Έννοια</th><th>Τύπος</th></tr>
+<tr><td>Accuracy</td><td>(TP+TN)/(TP+TN+FP+FN)</td></tr>
+<tr><td>Precision</td><td>TP/(TP+FP)</td></tr>
+<tr><td>Recall</td><td>TP/(TP+FN)</td></tr>
+<tr><td>F1</td><td>2PR/(P+R)</td></tr>
+<tr><td>MCC</td><td>(TP&middot;TN&minus;FP&middot;FN)/&radic;(...)</td></tr>
+<tr><td>RMSE</td><td>&radic;[(1/n)&Sigma;(y&minus;&ycirc;)&sup2;]</td></tr>
+<tr><td>MAE</td><td>(1/n)&Sigma;|y&minus;&ycirc;|</td></tr>
+<tr><td>Euclidean</td><td>&radic;&Sigma;(x<sub>i</sub>&minus;y<sub>i</sub>)&sup2;</td></tr>
+<tr><td>EE</td><td>R/P</td></tr>
+<tr><td>SE</td><td>R/BW</td></tr>
+<tr><td>Capacity</td><td>BW&middot;log<sub>2</sub>(1+SINR)</td></tr>
+<tr><td>ReLU</td><td>max(0,x)</td></tr>
+<tr><td>Softmax</td><td>e<sup>z<sub>i</sub></sup>/&Sigma;e<sup>z<sub>j</sub></sup></td></tr>
+<tr><td>Quantize</td><td>q = round(x/S) + Z</td></tr>
+<tr><td>SGD</td><td>w &larr; w &minus; &eta;&nabla;L</td></tr>
+<tr><td>Entropy</td><td>&minus;&Sigma;p&middot;log<sub>2</sub>p</td></tr>
+</table>
+</div>
+
+</div>
+<footer>ΕΠΙΜΕΛΕΙΑ ΔΑΜΙΑΝΟΣ ΟΥΓΚΡΕΝΙΔΗΣ ΜΗΧΑΝΙΚΩΝ ΨΗΦΙΑΚΩΝ ΣΥΣΤΗΜΑΤΩΝ</footer>
+</body>
+</html>

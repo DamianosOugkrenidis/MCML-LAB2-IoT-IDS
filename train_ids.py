@@ -26,7 +26,10 @@ import matplotlib.pyplot as plt
 import tensorflow as tf
 import tf_keras  # tfmot still needs Keras 2, so both stages run on tf_keras
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import OneHotEncoder, LabelEncoder, QuantileTransformer, StandardScaler, MinMaxScaler
+from sklearn.preprocessing import (
+    OneHotEncoder, LabelEncoder, QuantileTransformer, StandardScaler, MinMaxScaler,
+    MaxAbsScaler, RobustScaler, Normalizer,
+)
 from sklearn.metrics import (
     classification_report, accuracy_score, f1_score, precision_score, recall_score,
     confusion_matrix, ConfusionMatrixDisplay, roc_curve, auc, precision_recall_curve,
@@ -103,6 +106,12 @@ class RunConfig:
     use_class_weight: bool = True
     baseline_sample: int = 200_000
     scaler: str = "minmax"
+    imbalance: str = "none"      # none/random/smote/svm/kmeans/adasyn
+    features: str = "none"       # none/pca/lda/variance/rfe/sfs/importance
+    feat_components: int = 32
+    l2: float = 0.0              # weight decay on the dense kernels
+    lr_schedule: str = "plateau"  # plateau/step/none
+    quant: str = "qat"           # qat/ptq/both
 
     def apply_fast(self) -> None:
         if self.fast:
@@ -158,10 +167,12 @@ def dataset_audit(df: pd.DataFrame, out_csv: str = "class_distribution.csv") -> 
     log("Wrote class_distribution.png")
 
 class Preprocessor:
-    """Feature scaler fitted on train only (no leakage).
+    """Scaler fitted on the train split only, so nothing leaks into val/test.
 
-    minmax is the default because [0,1] bounds line up nicely with the int8
-    grid; with quantile scaling the int8 export lost ~12 points of accuracy.
+    the lab mentions the whole menu (minmax, maxabs, standardization, robust,
+    quantile, l1/l2/max) so all of them are here. minmax stays the default
+    because a [0,1] range maps cleanly onto the int8 grid; quantile looked
+    fine in float but cost ~12 points once exported to int8.
     """
 
     def __init__(self, kind: str = "minmax"):
@@ -170,9 +181,18 @@ class Preprocessor:
                                       n_quantiles=1000, random_state=SEED)
         self.ss = StandardScaler()
         self.mm = MinMaxScaler(feature_range=(0.0, 1.0))
+        self.mas = MaxAbsScaler()
+        self.rs = RobustScaler()
+        self.n_l1 = Normalizer(norm="l1")
+        self.n_l2 = Normalizer(norm="l2")
+        self.n_max = Normalizer(norm="max")
 
     def _scaler(self):
-        return {"quantile": self.qt, "standard": self.ss, "minmax": self.mm}[self.kind]
+        return {
+            "quantile": self.qt, "standard": self.ss, "minmax": self.mm,
+            "maxabs": self.mas, "robust": self.rs,
+            "l1": self.n_l1, "l2": self.n_l2, "max": self.n_max,
+        }[self.kind]
 
     def fit(self, X):
         self._scaler().fit(X)
@@ -273,24 +293,163 @@ def run_baselines(data: dict, sample: int) -> Dict[str, dict]:
             log(f"  {name:14s} FAILED: {e}")
     return results
 
-def _build_mlp_on(km, hidden, dropout, n_features, n_classes):
+def balance_training_set(data: dict, method: str, max_per_class: int = 200_000) -> dict:
+    """Even out the minority classes on the train split only.
+
+    the lab lists a whole family of oversamplers, so let the caller pick one:
+    random is a plain resample, the smote/svm/kmeans variants synthesise new
+    points, and adasyn focuses on the hard-to-learn minority samples. if
+    imbalanced-learn isn't around we just fall back to random.
+    """
+    if method == "none":
+        return data
+
+    X, yi = data["X_tr"], data["yi_tr"]
+    n_classes = len(data["class_names"])
+    counts = np.bincount(yi, minlength=n_classes)
+    target = min(int(counts.max()), max_per_class)
+    log(f"Balancing train set: method={method}, target/class={target} "
+        f"(from min={counts.min()}, max={counts.max()})")
+
+    rng = np.random.RandomState(SEED)
+
+    if method == "random":
+        idx_parts = []
+        for c in range(n_classes):
+            ci = np.where(yi == c)[0]
+            if len(ci) == 0:
+                continue
+            if len(ci) < target:
+                extra = rng.choice(ci, target - len(ci), replace=True)
+                ci = np.concatenate([ci, extra])
+            idx_parts.append(ci)
+        idx = np.concatenate(idx_parts)
+        rng.shuffle(idx)
+        Xi, yi_new = X[idx], yi[idx]
+    else:
+        try:
+            from imblearn.over_sampling import (
+                BorderlineSMOTE, SVMSMOTE, KMeansSMOTE, ADASYN,
+            )
+        except ImportError:
+            log("  [WARN] imbalanced-learn not installed; falling back to random.")
+            return balance_training_set(data, "random", max_per_class)
+        samplers = {
+            "smote": BorderlineSMOTE(random_state=SEED, k_neighbors=5),
+            "borderline": BorderlineSMOTE(random_state=SEED, k_neighbors=5),
+            "svm": SVMSMOTE(random_state=SEED, k_neighbors=5),
+            "kmeans": KMeansSMOTE(random_state=SEED),
+            "adasyn": ADASYN(random_state=SEED),
+        }
+        sampler = samplers.get(method, BorderlineSMOTE(random_state=SEED, k_neighbors=5))
+        # keep the majority classes untouched; only lift the minorities to target
+        strategy = {c: min(int(counts[c]), target) for c in range(n_classes) if counts[c] > 0}
+        try:
+            sampler.set_params(sampling_strategy=strategy)
+        except Exception:
+            pass
+        Xi, yi_new = sampler.fit_resample(X, yi)
+
+    Xi = Xi.astype(np.float32)
+    log(f"  Train after balancing: {Xi.shape} "
+        f"counts={np.bincount(yi_new, minlength=n_classes).tolist()}")
+
+    # yi_new already holds the integer label ids, so one-hot is a direct lookup
+    y_new = np.eye(n_classes, dtype=np.float32)[yi_new]
+    out = dict(data)
+    out.update(X_tr=Xi, y_tr=y_new, yi_tr=yi_new.astype(np.int64))
+    return out
+
+def feature_transform(data: dict, method: str, n_components: int = 32) -> dict:
+    """Feature engineering on the train split (the lab's optional step).
+
+    pca/lda extract new axes, the rest select columns: variance threshold,
+    rfe and forward sfs wrap a logistic regression, importance grabs the
+    median-ranked features from a random forest. the fitted transformer is
+    then pushed onto val/test so nothing leaks.
+    """
+    if method == "none":
+        return data
+
+    from sklearn.decomposition import PCA
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+    from sklearn.feature_selection import (
+        VarianceThreshold, RFE, SequentialFeatureSelector, SelectFromModel,
+    )
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.ensemble import RandomForestClassifier
+
+    X, yi = data["X_tr"], data["yi_tr"]
+    n_features = X.shape[1]
+    n_classes = len(data["class_names"])
+    log(f"Feature engineering: method={method} (in dim={n_features})")
+
+    if method == "pca":
+        nc = min(n_components, n_features, len(np.unique(yi)))
+        eng = PCA(n_components=nc, random_state=SEED).fit(X, yi)
+        name = f"PCA({nc})"
+    elif method == "lda":
+        nc = min(n_components, n_features, n_classes - 1)
+        eng = LinearDiscriminantAnalysis(n_components=nc).fit(X, yi)
+        name = f"LDA({nc})"
+    elif method == "variance":
+        eng = VarianceThreshold(threshold=1e-6).fit(X, yi)
+        name = f"VarianceThreshold -> {int(eng.get_support().sum())} feats"
+    elif method == "rfe":
+        eng = RFE(LogisticRegression(max_iter=500, n_jobs=-1),
+                  n_features_to_select=max(8, n_features // 2)).fit(X, yi)
+        name = f"RFE -> {int(eng.get_support().sum())} feats"
+    elif method == "sfs":
+        eng = SequentialFeatureSelector(
+            LogisticRegression(max_iter=500, n_jobs=-1),
+            n_features_to_select=max(8, n_features // 2), direction="forward",
+            n_jobs=-1).fit(X, yi)
+        name = f"SFS -> {int(eng.get_support().sum())} feats"
+    elif method == "importance":
+        eng = SelectFromModel(
+            RandomForestClassifier(n_estimators=100, n_jobs=-1, random_state=SEED),
+            threshold="median").fit(X, yi)
+        name = f"Importance -> {int(eng.get_support().sum())} feats"
+    else:
+        log(f"  [WARN] unknown feature method '{method}'; keeping raw features.")
+        return data
+
+    X_tr2 = eng.transform(X).astype(np.float32)
+    X_val2 = eng.transform(data["X_val"]).astype(np.float32)
+    X_te2 = eng.transform(data["X_te"]).astype(np.float32)
+
+    log(f"  {name}: new dim={X_tr2.shape[1]}")
+    out = dict(data)
+    out.update(X_tr=X_tr2, X_val=X_val2, X_te=X_te2, n_features=X_tr2.shape[1])
+    return out
+
+def _build_mlp_on(km, hidden, dropout, n_features, n_classes, l2: float = 0.0):
+    reg = km.regularizers.l2(l2) if l2 and l2 > 0 else None
     m = km.Sequential(name="ids_mlp")
     m.add(km.layers.Input(shape=(n_features,)))
     for i, h in enumerate(hidden):
-        m.add(km.layers.Dense(h, activation="relu", name=f"dense_{i}"))
+        m.add(km.layers.Dense(h, activation="relu", name=f"dense_{i}",
+                              kernel_regularizer=reg))
         if dropout and i < len(hidden) - 1:
             m.add(km.layers.Dropout(dropout, name=f"drop_{i}"))
-    m.add(km.layers.Dense(n_classes, activation="softmax", name="output"))
+    m.add(km.layers.Dense(n_classes, activation="softmax", name="output",
+                          kernel_regularizer=reg))
     return m
 
 def build_mlp(hidden=DEFAULT_HIDDEN, dropout=DEFAULT_DROPOUT,
-              n_features=FEATURES, n_classes=CLASSES):
+              n_features=FEATURES, n_classes=CLASSES, l2: float = 0.0):
     # everything is built on tf_keras so weights transfer cleanly into QAT
-    return build_mlp_tfkeras(hidden, dropout, n_features, n_classes)
+    return build_mlp_tfkeras(hidden, dropout, n_features, n_classes, l2)
 
 def build_mlp_tfkeras(hidden=DEFAULT_HIDDEN, dropout=DEFAULT_DROPOUT,
-                      n_features=FEATURES, n_classes=CLASSES):
-    return _build_mlp_on(tf_keras, hidden, dropout, n_features, n_classes)
+                      n_features=FEATURES, n_classes=CLASSES, l2: float = 0.0):
+    return _build_mlp_on(tf_keras, hidden, dropout, n_features, n_classes, l2)
+
+def lr_schedule(epoch, lr):
+    """Step decay: multiply by 0.5 every 20 epochs (learning-rate schedule)."""
+    if (epoch + 1) % 20 == 0:
+        return lr * 0.5
+    return lr
 
 def compile_model(m, lr: float):
     m.compile(
@@ -357,10 +516,14 @@ def architecture_search(data: dict, cfg: RunConfig) -> dict:
 
 def train_float(data: dict, cfg: RunConfig, arch: dict):
     banner("FLOAT MLP TRAINING")
-    model = build_mlp(arch["hidden"], arch["dropout"], n_features=data["n_features"])
+    model = build_mlp(arch["hidden"], arch["dropout"], n_features=data["n_features"],
+                      l2=cfg.l2)
     n_params = count_params(model)
     model.summary(print_fn=log)
     budget_report(n_params)
+    if cfg.l2 > 0:
+        log(f"L2 weight decay (lambda) = {cfg.l2}")
+    log(f"LR schedule: {cfg.lr_schedule}")
 
     compile_model(model, arch["lr"])
     callbacks = [
@@ -369,6 +532,8 @@ def train_float(data: dict, cfg: RunConfig, arch: dict):
         tf_keras.callbacks.ReduceLROnPlateau(monitor="val_loss", factor=0.5,
                                              patience=3, min_lr=1e-5, verbose=1),
     ]
+    if cfg.lr_schedule == "step":
+        callbacks.append(tf_keras.callbacks.LearningRateScheduler(lr_schedule, verbose=1))
     hist = model.fit(
         data["X_tr"], data["y_tr"],
         validation_data=(data["X_val"], data["y_val"]),
@@ -387,7 +552,8 @@ def train_qat(data: dict, cfg: RunConfig, base_model, arch: dict):
     except ImportError:
         sys.exit("[ERROR] pip install tensorflow-model-optimization")
 
-    qat = build_mlp_tfkeras(arch["hidden"], arch["dropout"], n_features=data["n_features"])
+    qat = build_mlp_tfkeras(arch["hidden"], arch["dropout"], n_features=data["n_features"],
+                            l2=cfg.l2)
     qat.set_weights(base_model.get_weights())
     with tfmot.quantization.keras.quantize_scope():
         qat = tfmot.quantization.keras.quantize_model(qat)
@@ -413,6 +579,42 @@ def train_qat(data: dict, cfg: RunConfig, base_model, arch: dict):
     )
     plot_history(hist, "QAT MLP", "curve_qat.png")
     return qat, hist, nontrainable
+
+def export_ptq(base_model, data: dict, path: str) -> float:
+    """Post-training quantization: quantize the float model with no retraining.
+
+    the other half of the QAT/PTQ pair from the slides. cheaper to run, but
+    in practice it lands a touch below QAT on this dataset.
+    """
+    banner("TFLITE POST-TRAINING QUANTIZATION (PTQ)")
+    X_tr = data["X_tr"]
+
+    def rep_dataset():
+        per = max(1, 1500 // max(1, len(data["class_names"])))
+        idx = []
+        for c in range(len(data["class_names"])):
+            ci = np.where(data["yi_tr"] == c)[0]
+            if len(ci):
+                idx.extend(np.random.RandomState(SEED + c).choice(
+                    ci, min(per, len(ci)), replace=False).tolist())
+        idx = np.array(idx)
+        np.random.RandomState(SEED).shuffle(idx)
+        for i in idx:
+            yield [X_tr[i:i + 1].astype(np.float32)]
+
+    conv = tf.lite.TFLiteConverter.from_keras_model(base_model)
+    conv.optimizations = [tf.lite.Optimize.DEFAULT]
+    conv.representative_dataset = rep_dataset
+    conv.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS_INT8]
+    conv.inference_input_type = tf.int8
+    conv.inference_output_type = tf.int8
+    tfl = conv.convert()
+
+    with open(path, "wb") as f:
+        f.write(tfl)
+    kb = os.path.getsize(path) / 1024
+    log(f"Saved {path} ({kb:.2f} KB) [PTQ]")
+    return kb
 
 def plot_history(hist, title: str, out_png: str) -> None:
     fig, ax = plt.subplots(1, 2, figsize=(12, 4))
@@ -626,13 +828,29 @@ def main():
     ap.add_argument("--no-baseline", action="store_true")
     ap.add_argument("--no-class-weight", action="store_true")
     ap.add_argument("--fast", action="store_true")
-    ap.add_argument("--scaler", default="minmax", choices=["minmax", "quantile", "standard"],
+    ap.add_argument("--scaler", default="minmax",
+                    choices=["minmax", "maxabs", "standard", "robust",
+                             "quantile", "l1", "l2", "max"],
                     help="feature scaling; minmax is best for int8 deployment")
+    ap.add_argument("--imbalance", default="none",
+                    choices=["none", "random", "smote", "svm", "kmeans", "adasyn"],
+                    help="oversampling method for class imbalance (train only)")
+    ap.add_argument("--features", default="none",
+                    choices=["none", "pca", "lda", "variance", "rfe", "sfs", "importance"],
+                    help="feature engineering / selection method")
+    ap.add_argument("--feat-components", type=int, default=32,
+                    help="components for pca/lda")
+    ap.add_argument("--l2", type=float, default=0.0, help="L2 weight decay lambda")
+    ap.add_argument("--lr-schedule", default="plateau", choices=["plateau", "step", "none"])
+    ap.add_argument("--quant", default="qat", choices=["qat", "ptq", "both"],
+                    help="quantization strategy")
     args = ap.parse_args()
 
     cfg = RunConfig(data=args.data, team=args.team, batch=args.batch,
                     do_search=args.search, search_trials=args.search_trials,
-                    scaler=args.scaler)
+                    scaler=args.scaler, imbalance=args.imbalance,
+                    features=args.features, feat_components=args.feat_components,
+                    l2=args.l2, lr_schedule=args.lr_schedule, quant=args.quant)
     if args.epochs is not None:
         cfg.epochs_float = args.epochs
     if args.epochs_qat is not None:
@@ -654,6 +872,8 @@ def main():
     df = load_data(cfg.data)
     dataset_audit(df)
     data = preprocess(df, cfg.val_size, cfg.test_size, cfg.scaler)
+    data = balance_training_set(data, cfg.imbalance)
+    data = feature_transform(data, cfg.features, cfg.feat_components)
 
     summary = {"config": asdict(cfg), "models": {}}
 
@@ -675,20 +895,36 @@ def main():
     summary["models"]["Float MLP"] = {"acc": float_eval["acc"], "f1_macro": float_eval["f1_macro"],
                                       "params": n_params, "kb": round(model_memory_kb(n_params), 2)}
 
-    qat_model, _, nontrainable = train_qat(data, cfg, base_model, arch)
-    qat_model.save("mlp_qat.h5")
-    log("Saved mlp_qat.h5")
-    qat_eval = evaluate(qat_model, data, "QAT MLP", "qat", "report_qat.txt")
-    plot_roc_pr(qat_eval["probs"], data["yi_te"], data["class_names"], "qat", "QAT MLP")
-    summary["models"]["QAT MLP"] = {"acc": qat_eval["acc"], "f1_macro": qat_eval["f1_macro"],
-                                    "params": n_params, "non_trainable": nontrainable}
-
     tflite_path = f"model_int_{cfg.team}.tflite"
-    size_kb = export_tflite(qat_model, data, tflite_path)
-    tfl_eval = verify_tflite(tflite_path, data)
-    evaluate_simple = {"acc": tfl_eval["acc"], "f1_macro": tfl_eval["f1_macro"]}
-    summary["models"]["TFLite int8"] = {**evaluate_simple, "params": n_params,
-                                        "kb": round(size_kb, 2)}
+
+    if cfg.quant == "ptq":
+        size_kb = export_ptq(base_model, data, tflite_path)
+        tfl_eval = verify_tflite(tflite_path, data)
+        summary["models"]["TFLite int8 (PTQ)"] = {
+            "acc": tfl_eval["acc"], "f1_macro": tfl_eval["f1_macro"],
+            "params": n_params, "kb": round(size_kb, 2)}
+    else:
+        qat_model, _, nontrainable = train_qat(data, cfg, base_model, arch)
+        qat_model.save("mlp_qat.h5")
+        log("Saved mlp_qat.h5")
+        qat_eval = evaluate(qat_model, data, "QAT MLP", "qat", "report_qat.txt")
+        plot_roc_pr(qat_eval["probs"], data["yi_te"], data["class_names"], "qat", "QAT MLP")
+        summary["models"]["QAT MLP"] = {"acc": qat_eval["acc"], "f1_macro": qat_eval["f1_macro"],
+                                        "params": n_params, "non_trainable": nontrainable}
+
+        size_kb = export_tflite(qat_model, data, tflite_path)
+        tfl_eval = verify_tflite(tflite_path, data)
+        summary["models"]["TFLite int8"] = {
+            "acc": tfl_eval["acc"], "f1_macro": tfl_eval["f1_macro"],
+            "params": n_params, "kb": round(size_kb, 2)}
+
+        if cfg.quant == "both":
+            ptq_path = f"model_int_{cfg.team}_ptq.tflite"
+            ptq_kb = export_ptq(base_model, data, ptq_path)
+            ptq_eval = verify_tflite(ptq_path, data)
+            summary["models"]["TFLite int8 (PTQ)"] = {
+                "acc": ptq_eval["acc"], "f1_macro": ptq_eval["f1_macro"],
+                "params": n_params, "kb": round(ptq_kb, 2)}
 
     summary["targets"] = {
         "acc_ok": bool(tfl_eval["acc"] >= MIN_ACCURACY),
