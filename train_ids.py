@@ -1,6 +1,3 @@
-# IoT intrusion detection on CICIoT2023-1M, tuned so the final model fits an
-# STM32F091RC (Cortex-M0, no FPU): int8 only, <= 10k params, <= 9.8 KB RAM.
-# The whole thing is one script on purpose so it can be rerun top to bottom.
 from __future__ import annotations
 
 import argparse
@@ -24,7 +21,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import tensorflow as tf
-import tf_keras  # tfmot still needs Keras 2, so both stages run on tf_keras
+import tf_keras
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import (
     OneHotEncoder, LabelEncoder, QuantileTransformer, StandardScaler, MinMaxScaler,
@@ -37,7 +34,7 @@ from sklearn.metrics import (
 )
 
 SEED = 42
-FEATURES = 46  # only a fallback default; the real count comes from the CSV
+FEATURES = 46
 CLASSES = 8
 PARAM_BUDGET = 10_000
 MEM_BUDGET_KB = 9.8
@@ -47,7 +44,6 @@ MIN_ACCURACY = 0.90
 DEFAULT_HIDDEN = (96, 32)
 DEFAULT_DROPOUT = 0.15
 
-# All of these stay under the 10k param budget; checked at build time.
 SEARCH_SPACE = [
     {"hidden": (96, 32),     "dropout": 0.15, "lr": 1e-3},
     {"hidden": (128, 24),    "dropout": 0.15, "lr": 1e-3},
@@ -72,7 +68,6 @@ def log(msg: str) -> None:
         _log_fh.flush()
 
 def set_seed(seed: int = SEED) -> None:
-    # plain, boring reproducibility
     random.seed(seed)
     os.environ["PYTHONHASHSEED"] = str(seed)
     np.random.seed(seed)
@@ -84,7 +79,6 @@ def banner(title: str) -> None:
     log("=" * 78)
 
 def count_params(model: tf.keras.Model) -> int:
-    # only count weights that get stored as int8 (skip quant metadata)
     return int(sum(int(np.prod(w.shape)) for w in model.weights if "quant" not in w.name.lower()))
 
 def model_memory_kb(n_params: int) -> float:
@@ -106,12 +100,12 @@ class RunConfig:
     use_class_weight: bool = True
     baseline_sample: int = 200_000
     scaler: str = "minmax"
-    imbalance: str = "none"      # none/random/smote/svm/kmeans/adasyn
-    features: str = "none"       # none/pca/lda/variance/rfe/sfs/importance
+    imbalance: str = "none"
+    features: str = "none"
     feat_components: int = 32
-    l2: float = 0.0              # weight decay on the dense kernels
-    lr_schedule: str = "plateau"  # plateau/step/none
-    quant: str = "qat"           # qat/ptq/both
+    l2: float = 0.0
+    lr_schedule: str = "plateau"
+    quant: str = "qat"
 
     def apply_fast(self) -> None:
         if self.fast:
@@ -123,7 +117,6 @@ class RunConfig:
             log("[fast] Running in FAST/smoke mode (won't reach final accuracy).")
 
 def load_data(path: str) -> pd.DataFrame:
-    """Read the CSV and drop the few columns we never use."""
     if not os.path.exists(path):
         sys.exit(f"[ERROR] Dataset not found: {path}\n"
                  f"        Download CICIoT2023-1M.csv or pass --data PATH")
@@ -147,7 +140,6 @@ def load_data(path: str) -> pd.DataFrame:
     return df
 
 def dataset_audit(df: pd.DataFrame, out_csv: str = "class_distribution.csv") -> None:
-    """Save/plot the class balance so the imbalance is on record."""
     banner("DATASET AUDIT")
     vc = df["label"].value_counts()
     dist = pd.DataFrame({"class": vc.index, "count": vc.values})
@@ -167,13 +159,6 @@ def dataset_audit(df: pd.DataFrame, out_csv: str = "class_distribution.csv") -> 
     log("Wrote class_distribution.png")
 
 class Preprocessor:
-    """Scaler fitted on the train split only, so nothing leaks into val/test.
-
-    the lab mentions the whole menu (minmax, maxabs, standardization, robust,
-    quantile, l1/l2/max) so all of them are here. minmax stays the default
-    because a [0,1] range maps cleanly onto the int8 grid; quantile looked
-    fine in float but cost ~12 points once exported to int8.
-    """
 
     def __init__(self, kind: str = "minmax"):
         self.kind = kind
@@ -205,7 +190,6 @@ class Preprocessor:
         return self.fit(X).transform(X)
 
 def preprocess(df: pd.DataFrame, val_size=0.1, test_size=0.1, scaler: str = "minmax") -> dict:
-    """Stratified split + scaling + class weights."""
     banner("PREPROCESSING")
     X = df.drop(columns=["label"]).astype(np.float32).values
     y = df["label"].to_numpy().astype(str)
@@ -247,7 +231,6 @@ def preprocess(df: pd.DataFrame, val_size=0.1, test_size=0.1, scaler: str = "min
     )
 
 def run_baselines(data: dict, sample: int) -> Dict[str, dict]:
-    """A few classic models purely as a reference point for the MLP."""
     from sklearn.linear_model import LogisticRegression
     from sklearn.ensemble import RandomForestClassifier, ExtraTreesClassifier, HistGradientBoostingClassifier
     from sklearn.neighbors import KNeighborsClassifier
@@ -294,13 +277,6 @@ def run_baselines(data: dict, sample: int) -> Dict[str, dict]:
     return results
 
 def balance_training_set(data: dict, method: str, max_per_class: int = 200_000) -> dict:
-    """Even out the minority classes on the train split only.
-
-    the lab lists a whole family of oversamplers, so let the caller pick one:
-    random is a plain resample, the smote/svm/kmeans variants synthesise new
-    points, and adasyn focuses on the hard-to-learn minority samples. if
-    imbalanced-learn isn't around we just fall back to random.
-    """
     if method == "none":
         return data
 
@@ -342,7 +318,6 @@ def balance_training_set(data: dict, method: str, max_per_class: int = 200_000) 
             "adasyn": ADASYN(random_state=SEED),
         }
         sampler = samplers.get(method, BorderlineSMOTE(random_state=SEED, k_neighbors=5))
-        # keep the majority classes untouched; only lift the minorities to target
         strategy = {c: min(int(counts[c]), target) for c in range(n_classes) if counts[c] > 0}
         try:
             sampler.set_params(sampling_strategy=strategy)
@@ -354,20 +329,12 @@ def balance_training_set(data: dict, method: str, max_per_class: int = 200_000) 
     log(f"  Train after balancing: {Xi.shape} "
         f"counts={np.bincount(yi_new, minlength=n_classes).tolist()}")
 
-    # yi_new already holds the integer label ids, so one-hot is a direct lookup
     y_new = np.eye(n_classes, dtype=np.float32)[yi_new]
     out = dict(data)
     out.update(X_tr=Xi, y_tr=y_new, yi_tr=yi_new.astype(np.int64))
     return out
 
 def feature_transform(data: dict, method: str, n_components: int = 32) -> dict:
-    """Feature engineering on the train split (the lab's optional step).
-
-    pca/lda extract new axes, the rest select columns: variance threshold,
-    rfe and forward sfs wrap a logistic regression, importance grabs the
-    median-ranked features from a random forest. the fitted transformer is
-    then pushed onto val/test so nothing leaks.
-    """
     if method == "none":
         return data
 
@@ -438,7 +405,6 @@ def _build_mlp_on(km, hidden, dropout, n_features, n_classes, l2: float = 0.0):
 
 def build_mlp(hidden=DEFAULT_HIDDEN, dropout=DEFAULT_DROPOUT,
               n_features=FEATURES, n_classes=CLASSES, l2: float = 0.0):
-    # everything is built on tf_keras so weights transfer cleanly into QAT
     return build_mlp_tfkeras(hidden, dropout, n_features, n_classes, l2)
 
 def build_mlp_tfkeras(hidden=DEFAULT_HIDDEN, dropout=DEFAULT_DROPOUT,
@@ -446,7 +412,6 @@ def build_mlp_tfkeras(hidden=DEFAULT_HIDDEN, dropout=DEFAULT_DROPOUT,
     return _build_mlp_on(tf_keras, hidden, dropout, n_features, n_classes, l2)
 
 def lr_schedule(epoch, lr):
-    """Step decay: multiply by 0.5 every 20 epochs (learning-rate schedule)."""
     if (epoch + 1) % 20 == 0:
         return lr * 0.5
     return lr
@@ -545,7 +510,6 @@ def train_float(data: dict, cfg: RunConfig, arch: dict):
     return model, hist, n_params
 
 def train_qat(data: dict, cfg: RunConfig, base_model, arch: dict):
-    """Fine-tune with fake-quant so int8 inference keeps the float accuracy."""
     banner("QUANTIZATION-AWARE TRAINING (QAT)")
     try:
         import tensorflow_model_optimization as tfmot
@@ -581,11 +545,6 @@ def train_qat(data: dict, cfg: RunConfig, base_model, arch: dict):
     return qat, hist, nontrainable
 
 def export_ptq(base_model, data: dict, path: str) -> float:
-    """Post-training quantization: quantize the float model with no retraining.
-
-    the other half of the QAT/PTQ pair from the slides. cheaper to run, but
-    in practice it lands a touch below QAT on this dataset.
-    """
     banner("TFLITE POST-TRAINING QUANTIZATION (PTQ)")
     X_tr = data["X_tr"]
 
@@ -687,7 +646,6 @@ def plot_roc_pr(probs: np.ndarray, yi_te: np.ndarray, class_names, tag: str, tit
     log(f"Wrote roc_{tag}.png, pr_{tag}.png")
 
 def export_tflite(qat_model, data: dict, path: str) -> float:
-    """Convert to a fully-integer int8 .tflite for the MCU."""
     banner("TFLITE FULL-INT8 EXPORT")
     import tensorflow_model_optimization as tfmot
     X_tr = data["X_tr"]
@@ -695,8 +653,6 @@ def export_tflite(qat_model, data: dict, path: str) -> float:
     def rep_dataset():
         per = max(1, 1500 // max(1, len(data["class_names"])))
         idx = []
-        # class-balanced calibration set; keeps the small classes from being
-        # drowned out when the activation ranges are estimated
         for c in range(len(data["class_names"])):
             ci = np.where(data["yi_tr"] == c)[0]
             if len(ci):
@@ -722,9 +678,6 @@ def export_tflite(qat_model, data: dict, path: str) -> float:
 
     def make_converter_savedmodel():
         import tempfile, shutil
-        # saving inside quantize_scope is what preserves the QAT ranges;
-        # converting the in-memory model instead silently falls back to plain PTQ
-        # (and TF chokes on the non-ASCII path, hence the temp dir)
         saved_dir = os.path.join(tempfile.gettempdir(), "ciciot_qat_savedmodel")
         if os.path.isdir(saved_dir):
             shutil.rmtree(saved_dir, ignore_errors=True)
@@ -763,7 +716,6 @@ def export_tflite(qat_model, data: dict, path: str) -> float:
     return kb
 
 def verify_tflite(path: str, data: dict) -> dict:
-    """Run the exported model with the int8 interpreter to confirm accuracy."""
     banner("TFLITE INT8 VERIFICATION")
     interp = tf.lite.Interpreter(model_path=path)
     interp.allocate_tensors()
